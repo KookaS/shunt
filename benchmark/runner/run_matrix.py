@@ -784,6 +784,10 @@ class _LiveContext:
     # management. None for a direct/library caller, which keeps every call offline (no docker
     # preflight, no registry lookup) — the CLI entrypoints always supply one.
     capacity: CapacityHandle | None = None
+    # Optional prompt context-injector specifier ('none' or 'json:<path>') and artifact isolation
+    # flag passed through to infer.run_live_cell for isolated prompt-augmentation pilots.
+    context_injector: str | None = None
+    isolate_artifacts: bool = False
 
 
 class RunAbortError(RuntimeError):
@@ -1023,14 +1027,30 @@ def _run_one_cell(
     # result loop and discard every already-collected (paid) row. Returning a sentinel/None
     # keeps isolation total — one bad cell never costs the batch.
     try:
-        outcome = infer.run_live_cell(
-            cid,
-            model,
-            work_dir=ctx.work_dir,
-            run_id=f"live-{cid}-{model}-{arm}",
-            timeout=ctx.timeout,
-            arm=arm,
-            step_limit=ctx.step_limit,
+        ctx_injector = getattr(ctx, "context_injector", None)
+        ctx_isolate = bool(getattr(ctx, "isolate_artifacts", False))
+        outcome = (
+            infer.run_live_cell(
+                cid,
+                model,
+                work_dir=ctx.work_dir,
+                run_id=f"live-{cid}-{model}-{arm}",
+                timeout=ctx.timeout,
+                arm=arm,
+                step_limit=ctx.step_limit,
+                context_injector=ctx_injector,
+                isolate_artifacts=ctx_isolate,
+            )
+            if (ctx_injector is not None or ctx_isolate)
+            else infer.run_live_cell(
+                cid,
+                model,
+                work_dir=ctx.work_dir,
+                run_id=f"live-{cid}-{model}-{arm}",
+                timeout=ctx.timeout,
+                arm=arm,
+                step_limit=ctx.step_limit,
+            )
         )
         cell_hashes = {
             **ctx.hashes,
@@ -1428,6 +1448,8 @@ def _live_context(
     step_limit: int,
     free_collection_models: frozenset[str] = frozenset(),
     capacity: CapacityHandle | None = None,
+    context_injector: str | None = None,
+    isolate_artifacts: bool = False,
 ) -> _LiveContext:
     """Assemble the read-only shared inputs for one batch of live cells."""
     return _LiveContext(
@@ -1441,6 +1463,8 @@ def _live_context(
         step_limit=step_limit,
         free_collection_models=free_collection_models,
         capacity=capacity,
+        context_injector=context_injector,
+        isolate_artifacts=isolate_artifacts,
     )
 
 
@@ -1467,6 +1491,8 @@ def run_live_cells(
     campaign: campaign_scheduler.CampaignRun | None = None,
     resources: ResourceConfig | None = None,
     memory: MemoryConfig | None = None,
+    context_injector: str | None = None,
+    isolate_artifacts: bool = False,
 ) -> list[dict]:
     """Delegate each (challenge, model, arm) cell to the real SWE-bench harness executor.
 
@@ -1523,6 +1549,8 @@ def run_live_cells(
             timeout,
             step_limit,
             free_collection_models,
+            context_injector=context_injector,
+            isolate_artifacts=isolate_artifacts,
         )
         return _dispatch_live_cells(
             cells,
@@ -1559,6 +1587,8 @@ def run_live_cells(
             step_limit,
             free_collection_models,
             cap,
+            context_injector=context_injector,
+            isolate_artifacts=isolate_artifacts,
         )
         return _dispatch_live_cells(
             cells,
@@ -1657,6 +1687,8 @@ def _run_and_merge(
     campaign: campaign_scheduler.CampaignRun | None = None,
     resources: ResourceConfig | None = None,
     memory: MemoryConfig | None = None,
+    context_injector: str | None = None,
+    isolate_artifacts: bool = False,
 ) -> int:
     """Run a cell list through the challenge-major executor and upsert results.csv.
 
@@ -1688,6 +1720,8 @@ def _run_and_merge(
         campaign=campaign,
         resources=resources,
         memory=memory,
+        context_injector=context_injector,
+        isolate_artifacts=isolate_artifacts,
     )
     if write_lock is not None:
         with write_lock:
@@ -1770,6 +1804,9 @@ def _run_replicates(
     step_limit: int,
     *,
     lanes: lane_scheduler.LaneScheduler | None = None,
+    results_path: Path | None = None,
+    context_injector: str | None = None,
+    isolate_artifacts: bool = False,
 ) -> int:
     """Collect the extra observations (reps 1..R-1) under mode='replicate'; 0 when disabled."""
     if not status.replicate:
@@ -1783,7 +1820,7 @@ def _run_replicates(
         timeout=args.timeout,
         workers=args.workers,
         max_cost=args.max_cost,
-        results_path=config.results_csv_path(),
+        results_path=results_path if results_path is not None else config.results_csv_path(),
         max_cost_overshoot=args.max_cost_overshoot,
         max_start_failures=args.max_start_failures,
         max_consecutive_failures=args.max_consecutive_failures,
@@ -1792,6 +1829,8 @@ def _run_replicates(
         lanes=lanes,
         resources=getattr(args, "resources", None),
         memory=getattr(args, "memory", None),
+        context_injector=context_injector,
+        isolate_artifacts=isolate_artifacts,
     )
 
 
@@ -2224,6 +2263,18 @@ def _add_args(ap: argparse.ArgumentParser, config_path: str) -> None:
         "--live and is still bounded by --max-cost.",
     )
     ap.add_argument(
+        "--context-injector",
+        default=None,
+        help="full only: optional prompt context-injector ('none' or 'json:<path>') passed "
+        "through to infer.run_live_cell for isolated prompt-augmentation pilots.",
+    )
+    ap.add_argument(
+        "--results-out",
+        default=None,
+        help="full only: write collected rows to this isolated CSV path instead of the "
+        "committed results.csv (recommended for isolated pilots so committed data is untouched).",
+    )
+    ap.add_argument(
         "--extra-models",
         default=None,
         help="full only: comma-separated priced registry ids or any `S-explabs` catalog "
@@ -2319,6 +2370,26 @@ def _confirm_uncapped_live() -> bool:
     return False
 
 
+def _validate_pilot_isolation_flags(args: argparse.Namespace) -> tuple[Path, str | None, bool]:
+    """Fail-closed validation of --context-injector and --results-out before preflight."""
+    raw_injector = getattr(args, "context_injector", None)
+    raw_results_out = getattr(args, "results_out", None)
+    if (raw_injector is not None or raw_results_out is not None) and args.strategy != "full":
+        raise ValueError(
+            "--context-injector and --results-out are only supported under `--strategy full`"
+        )
+    context_injector = infer.validate_context_injector(raw_injector)
+    committed_csv = config.results_csv_path()
+    out_path = Path(raw_results_out) if raw_results_out else committed_csv
+    isolate = out_path.resolve() != committed_csv.resolve()
+    if context_injector is not None and not isolate:
+        raise ValueError(
+            "--context-injector (other than 'none') requires --results-out pointing to an "
+            "isolated CSV distinct from committed results.csv"
+        )
+    return out_path, context_injector, isolate
+
+
 def _dispatch(args: argparse.Namespace) -> int:
     """Route parsed args to the cost_optimal (adaptive) or full (exhaustive) flow."""
     # `--extra-models`/`--free-registry` are a `full`-only collection path: the adaptive
@@ -2330,6 +2401,11 @@ def _dispatch(args: argparse.Namespace) -> int:
             "overlay lanes; cost_optimal/ladder do not support them.",
             file=sys.stderr,
         )
+        return 2
+    try:
+        _validate_pilot_isolation_flags(args)
+    except ValueError as exc:
+        print(f"  REFUSING: {exc}", file=sys.stderr)
         return 2
     if args.strategy == "cost_optimal":
         from benchmark.runner.collect import run_collect
@@ -2639,6 +2715,15 @@ def _run_full(args: argparse.Namespace) -> int:
             )
             return 2
 
+    # Validate isolated pilot flags BEFORE live preflight so bad flags never burn an API probe.
+    try:
+        out_results_path, context_injector, isolate_artifacts = _validate_pilot_isolation_flags(
+            args
+        )
+    except ValueError as exc:
+        print(f"  REFUSING: {exc}", file=sys.stderr)
+        return 2
+
     # Preflight: one real $0 completion proves the key works BEFORE any container starts.
     # Probe the cheapest enabled model when the ladder has one; when the config enables NO
     # models and the run collects `--extra-models` only, probe the first extra instead — its
@@ -2690,7 +2775,7 @@ def _run_full(args: argparse.Namespace) -> int:
                 timeout=args.timeout,
                 workers=args.workers,
                 max_cost=args.max_cost,
-                results_path=config.results_csv_path(),
+                results_path=out_results_path,
                 max_cost_overshoot=args.max_cost_overshoot,
                 max_start_failures=args.max_start_failures,
                 max_consecutive_failures=args.max_consecutive_failures,
@@ -2698,8 +2783,10 @@ def _run_full(args: argparse.Namespace) -> int:
                 lanes=scheduler,
                 resources=getattr(args, "resources", None),
                 memory=getattr(args, "memory", None),
+                context_injector=context_injector,
+                isolate_artifacts=isolate_artifacts,
             )
-            print(f"  live: wrote {n} cell(s) to {config.results_csv_path()}")
+            print(f"  live: wrote {n} cell(s) to {out_results_path}")
             matrix = config.load_matrix(config.challenges_path())
         elif status.to_run and live:
             # Cells are checkpointed as they complete; _run_and_merge returns the final
@@ -2713,7 +2800,7 @@ def _run_full(args: argparse.Namespace) -> int:
                 timeout=args.timeout,
                 workers=campaign.plan.effective_workers if campaign is not None else args.workers,
                 max_cost=args.max_cost,
-                results_path=config.results_csv_path(),
+                results_path=out_results_path,
                 max_cost_overshoot=args.max_cost_overshoot,
                 max_start_failures=args.max_start_failures,
                 max_consecutive_failures=args.max_consecutive_failures,
@@ -2722,10 +2809,22 @@ def _run_full(args: argparse.Namespace) -> int:
                 campaign=campaign,
                 resources=getattr(args, "resources", None),
                 memory=getattr(args, "memory", None),
+                context_injector=context_injector,
+                isolate_artifacts=isolate_artifacts,
             )
-            print(f"  live: wrote {n} cell(s) to {config.results_csv_path()}")
+            print(f"  live: wrote {n} cell(s) to {out_results_path}")
             n += _run_replicates(
-                status, hashes, versions, digests, arm_hash_map, args, step_limit, lanes=scheduler
+                status,
+                hashes,
+                versions,
+                digests,
+                arm_hash_map,
+                args,
+                step_limit,
+                lanes=scheduler,
+                results_path=out_results_path,
+                context_injector=context_injector,
+                isolate_artifacts=isolate_artifacts,
             )
             matrix = config.load_matrix(config.challenges_path())
         elif status.to_run:

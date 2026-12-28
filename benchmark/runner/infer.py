@@ -7,6 +7,7 @@ fixed ``mini-swe-agent`` scaffold per (instance, model), key-gated so keyless ne
 from __future__ import annotations
 
 import functools
+import hashlib
 import json
 import logging
 import math
@@ -239,6 +240,58 @@ class AgentPatch:
     cached_in_tok: int | None = None
 
 
+def validate_context_injector(context_injector: str | None) -> str | None:
+    """Validate an optional Class B prompt context-injector specifier fail-closed.
+
+    Accepted values:
+    - ``None`` or ``"none"``: no prompt modification (byte-identical control).
+    - ``"json:<path>"``: path to a valid JSON object mapping ``instance_id -> brief_text``.
+    """
+    if context_injector is None or context_injector == "none":
+        return None
+    if context_injector.startswith("json:"):
+        raw_path = context_injector[5:].strip()
+        if not raw_path:
+            raise ValueError("context_injector 'json:<path>' requires a non-empty file path")
+        path = Path(raw_path)
+        if not path.is_file():
+            raise ValueError(f"context_injector JSON file not found: {path}")
+        try:
+            mapping = json.loads(path.read_text())
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"context_injector JSON malformed ({path}): {exc}") from exc
+        if not isinstance(mapping, dict):
+            raise ValueError(
+                f"context_injector JSON must be an object, got {type(mapping).__name__}"
+            )
+        return context_injector
+    raise ValueError(
+        f"unknown context_injector {context_injector!r} (expected 'none' or 'json:<path>')"
+    )
+
+
+def context_injector_digest(context_injector: str | None) -> str | None:
+    """Stable short SHA-256 digest for an active context injector, or None when inactive."""
+    spec = validate_context_injector(context_injector)
+    if spec is None:
+        return None
+    raw_bytes = Path(spec[5:].strip()).read_bytes()
+    return hashlib.sha256(spec.encode("utf-8") + b"\0" + raw_bytes).hexdigest()[:12]
+
+
+def apply_context_injector(instance: dict[str, Any], context_injector: str | None) -> str:
+    """Return the problem statement with an optional Class B context brief prepended."""
+    statement = str(instance["problem_statement"])
+    spec = validate_context_injector(context_injector)
+    if spec is None:
+        return statement
+    mapping = json.loads(Path(spec[5:].strip()).read_text())
+    brief = mapping.get(str(instance.get("instance_id") or ""))
+    if not isinstance(brief, str) or not brief.strip():
+        return statement
+    return f"<localized_context>\n{brief.strip()}\n</localized_context>\n\n{statement}"
+
+
 def generate_patch_live(
     spec: swebench_specs.SwebenchSpec,
     model: str,
@@ -248,17 +301,30 @@ def generate_patch_live(
     timeout: int = _AGENT_WALL_LIMIT_S,
     step_limit: int = _DEFAULT_STEP_LIMIT,
     cost_limit: float | None = None,
+    context_injector: str | None = None,
 ) -> AgentPatch:
     """Run the fixed agent scaffold on one instance/model/arm to produce a patch.
 
     Gated: raises ``MissingApiKeysError`` without keys (keyless never fabricates);
     scaffold import is lazy so the wiring is unit-testable without it installed.
     """
+    validate_context_injector(context_injector)
     if not has_api_keys(env) and not _model_key_optional(model):
         # A key_optional provider (an anonymous free lane) is admitted with no key: it answers
         # a keyless request, so gating it here would refuse a lane that needs no credential.
         raise MissingApiKeysError(
             f"live inference for {spec.instance_id}/{model} needs one of {_KEY_ENV}"
+        )
+    if context_injector is not None:
+        return _invoke_scaffold(
+            spec,
+            model,
+            scaffold,
+            arm,
+            timeout=timeout,
+            step_limit=step_limit,
+            cost_limit=cost_limit,
+            context_injector=context_injector,
         )
     return _invoke_scaffold(
         spec, model, scaffold, arm, timeout=timeout, step_limit=step_limit, cost_limit=cost_limit
@@ -1164,6 +1230,7 @@ def _invoke_scaffold(
     timeout: int = _AGENT_WALL_LIMIT_S,
     step_limit: int = _DEFAULT_STEP_LIMIT,
     cost_limit: float | None = None,
+    context_injector: str | None = None,
 ) -> AgentPatch:
     """Invoke mini-swe-agent (v2) for one instance/model/arm (only reached when keys exist)."""
     from benchmark.escalation.live_capture import make_trajectory_id  # noqa: PLC0415
@@ -1194,6 +1261,7 @@ def _invoke_scaffold(
                 step_limit=step_limit,
                 cost_limit=cost_limit,
                 resume=resume,
+                context_injector=context_injector,
             )
         except ResumeFallbackError:
             _LOG.warning(
@@ -1215,6 +1283,7 @@ def _invoke_scaffold_attempt(
     step_limit: int,
     cost_limit: float | None,
     resume: list[dict[str, Any]] | None,
+    context_injector: str | None = None,
 ) -> AgentPatch:
     """One full live attempt — continuing *resume* when provided, else a clean fresh start."""
     from minisweagent.agents import get_agent  # noqa: PLC0415
@@ -1288,11 +1357,10 @@ def _invoke_scaffold_attempt(
     recorder = _attach_snapshot_recorder(agent, env)
     if resume is not None:
         _seed_resume(agent, resume, format_error_cls=FormatError, interrupt_cls=InterruptAgentFlow)
+    prompt_text = apply_context_injector(instance, context_injector)
     started = time.perf_counter()
     try:
-        info = _run_agent_bounded(
-            agent, instance["problem_statement"], env, _external_watchdog_s(timeout)
-        )
+        info = _run_agent_bounded(agent, prompt_text, env, _external_watchdog_s(timeout))
     except AgentRunTimeoutError:
         raise  # already reaped inside _run_agent_bounded; do not reclassify
     except Exception as exc:
@@ -1430,19 +1498,27 @@ def _capture_escalation_trajectory(
 
 
 def _collection_provenance(
-    model: str, arm: str, *, step_limit: int, cost_limit: float
+    model: str,
+    arm: str,
+    *,
+    step_limit: int,
+    cost_limit: float,
+    context_injector: str | None = None,
 ) -> dict[str, str]:
     """The collection-param provenance keys for a results row."""
     # Records the regime this cell was collected under so a later change to the caps, the
     # installed scaffold, the merged request kwargs, or the prompt templates is detected as
     # staleness (run_matrix._is_stale). Derived from the same integrity helpers that compute
     # the CURRENT expected anchors, so recorded and expected always agree at the same config.
+    base_prompt_hash = integrity.scaffold_prompt_hash()
+    inj_digest = context_injector_digest(context_injector)
+    prompt_hash = f"{base_prompt_hash}:ctx:{inj_digest}" if inj_digest else base_prompt_hash
     return {
         "step_limit": str(step_limit),
         "cost_limit": str(cost_limit),
         "scaffold_version": integrity.scaffold_version(),
         "sampling_hash": integrity.sampling_hash(model, arm),
-        "prompt_hash": integrity.scaffold_prompt_hash(),
+        "prompt_hash": prompt_hash,
     }
 
 
@@ -1532,25 +1608,40 @@ def run_live_cell(
     arm: str = integrity.DEFAULT_REASONING,
     step_limit: int = _DEFAULT_STEP_LIMIT,
     cost_limit: float | None = None,
+    context_injector: str | None = None,
+    isolate_artifacts: bool = False,
 ) -> dict[str, object]:
     """Full live cell: agent → patch → harness → outcome dict for results.csv.
 
     Gated on keys via ``generate_patch_live``. Returns the outcome shape
     ``run_matrix._build_row`` consumes (pass/in_tok/out_tok/calls/real_cost/...).
     """
+    validate_context_injector(context_injector)
     spec_module = swebench_specs.spec_module_for(swebench_specs.manifest_source())
     spec = spec_module.load_spec(instance_id)
     if spec is None:
         raise KeyError(f"no SWE-bench spec for {instance_id!r}; materialise it first")
     actual_cost_limit = cost_limit if cost_limit is not None else config.live_cost_limit()
     try:
-        patch = generate_patch_live(
-            spec,
-            model,
-            arm=arm,
-            timeout=timeout,
-            step_limit=step_limit,
-            cost_limit=actual_cost_limit,
+        patch = (
+            generate_patch_live(
+                spec,
+                model,
+                arm=arm,
+                timeout=timeout,
+                step_limit=step_limit,
+                cost_limit=actual_cost_limit,
+                context_injector=context_injector,
+            )
+            if context_injector is not None
+            else generate_patch_live(
+                spec,
+                model,
+                arm=arm,
+                timeout=timeout,
+                step_limit=step_limit,
+                cost_limit=actual_cost_limit,
+            )
         )
     except AgentRunTimeoutError as exc:
         _LOG.warning("%s/%s abandoned: %s", instance_id, model, redact_secrets(str(exc)))
@@ -1598,7 +1689,10 @@ def run_live_cell(
     # legitimate pass=False — recording it resolves the cell instead of re-running it forever.
     # The report's resolved verdict is authoritative; a real infra failure yields no report.
     resolved = bool(result.resolved.get(instance_id, False))
-    _capture_escalation_trajectory(patch, instance_id, model, arm, resolved)
+    # Isolated pilots (--context-injector or --results-out) must NEVER overwrite committed
+    # escalation trajectories under benchmark/escalation/data/live/.
+    if context_injector is None and not isolate_artifacts:
+        _capture_escalation_trajectory(patch, instance_id, model, arm, resolved)
     # Map the harness verdict + the scaffold's exit_status to the stop_reason: solved when
     # resolved, else a censored step/wall stop if the agent hit a limit, else a genuine unsolved.
     stop_reason = censoring.stop_reason_from_run(resolved=resolved, exit_status=patch.exit_status)
@@ -1614,7 +1708,13 @@ def run_live_cell(
         "stop_reason": stop_reason,
         # Record the digest the harness ACTUALLY used so stored == produced.
         "image_digest": image_version.used_image_digest(spec.image_ref) or "",
-        **_collection_provenance(model, arm, step_limit=step_limit, cost_limit=actual_cost_limit),
+        **_collection_provenance(
+            model,
+            arm,
+            step_limit=step_limit,
+            cost_limit=actual_cost_limit,
+            context_injector=context_injector,
+        ),
         **_latency_provenance(model, patch),
         # A cell whose every usage-carrying call reported cached tokens carries its measured
         # cached-in total; anything less is a MISSING column, not a zero. `_build_row` passes
