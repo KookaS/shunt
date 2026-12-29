@@ -1029,12 +1029,18 @@ def _run_one_cell(
     try:
         ctx_injector = getattr(ctx, "context_injector", None)
         ctx_isolate = bool(getattr(ctx, "isolate_artifacts", False))
+        ctx_digest = infer.context_injector_digest(ctx_injector)
+        run_id = (
+            f"live-{cid}-{model}-{arm}-ctx-{ctx_digest}"
+            if ctx_digest is not None
+            else f"live-{cid}-{model}-{arm}"
+        )
         outcome = (
             infer.run_live_cell(
                 cid,
                 model,
                 work_dir=ctx.work_dir,
-                run_id=f"live-{cid}-{model}-{arm}",
+                run_id=run_id,
                 timeout=ctx.timeout,
                 arm=arm,
                 step_limit=ctx.step_limit,
@@ -1046,7 +1052,7 @@ def _run_one_cell(
                 cid,
                 model,
                 work_dir=ctx.work_dir,
-                run_id=f"live-{cid}-{model}-{arm}",
+                run_id=run_id,
                 timeout=ctx.timeout,
                 arm=arm,
                 step_limit=ctx.step_limit,

@@ -245,3 +245,6 @@ def test_run_full_results_out_redirects_writes_and_protects_committed_csv(
     assert "t1" in out_text and "m1" in out_text
     assert mocked.call_args.kwargs["context_injector"] == injector
     assert mocked.call_args.kwargs["isolate_artifacts"] is True
+    assert str(mocked.call_args.kwargs["run_id"]).endswith(
+        f"-ctx-{infer.context_injector_digest(injector)}"
+    )
