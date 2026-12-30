@@ -7,13 +7,14 @@
 # the Pareto definition. The report also peaks near 5 GB holding the kNN family's ONNX
 # embedders, and every extra figure is drawn inside that peak.
 #
-# FIVE X AXES, ONE Y. Cost is the axis the whole set already argues about; the other four are
-# the ones an operator actually feels and nothing here has ever plotted — provider calls and
-# output tokens (round trips and generation, the two latency proxies), the p95 session tail
-# (how many sessions the WORST tasks cost, which is what a cascade spends its quality on), and
-# the cost CV (whether the bill is predictable per task or carried by a few expensive ones).
-# None of the four is a measured latency; they are the countable quantities latency is made of,
-# and the limitations say so rather than letting the panel titles imply a stopwatch.
+# SIX X AXES, ONE Y. Cost is the axis the whole set already argues about; the other five are
+# the ones an operator actually feels — provider calls and output tokens (round trips and
+# generation, the two latency proxies), the p95 session tail (how many sessions the WORST
+# tasks cost, which is what a cascade spends its quality on), the cost CV (whether the bill
+# is predictable per task or carried by a few expensive ones), and the p95 per-task cost
+# (bill tail: what the worst 5% of tasks cost in dollars). None of the latency or tail axes
+# is a measured stopwatch latency; they are the countable quantities latency and tail risk
+# are made of, and the limitations say so rather than letting the panel titles imply one.
 #
 # LIVE ROWS ONLY ENTER A FRONTIER. Same rule as cost_quality_frontier: a frontier anchored on a
 # hindsight oracle or a strategy the router rejects at boot describes an operating point nobody
@@ -56,7 +57,7 @@ _QUALITY: Final[str] = "AvgPerf%"
 
 @dataclass(frozen=True)
 class Dimension:
-    """One x axis: the summary column, how it is drawn, and how panel F names it."""
+    """One x axis: the summary column, how it is drawn, and how panel G names it."""
 
     column: str
     panel: str
@@ -67,7 +68,7 @@ class Dimension:
     scale: float = 1.0
 
 
-# Every one is a MINIMISED axis against maximised quality, which is what makes the five
+# Every one is a MINIMISED axis against maximised quality, which is what makes the six
 # comparable at all: each panel asks the same question, "what does the next unit of pass rate
 # cost me in this currency?".
 DIMENSIONS: Final[tuple[Dimension, ...]] = (
@@ -111,30 +112,36 @@ DIMENSIONS: Final[tuple[Dimension, ...]] = (
         "cost_cv",
         "E · predictability",
         # TWO COST MODELS ON ONE CANVAS, LABELLED RATHER THAN HIDDEN. Panel A is the
-        # cache-aware total; this panel's CV is the dispersion of the NAIVE per-task
-        # cost, because `summary.py` publishes the cache-aware discount only as a row
-        # TOTAL -- there is no per-task cache-aware series to take a CV of. Putting both
+        # cache-aware total; panels E and F measure the dispersion and 95th percentile of
+        # the NAIVE per-task cost, because `summary.py` publishes the cache-aware discount
+        # only as a row TOTAL -- there is no per-task cache-aware series. Putting all three
         # panels on one basis would mean inventing that series; naming the difference on
-        # the axis is what the figure can actually support.
+        # the axes is what the figure can actually support.
         "cost CV across tasks (naive per-task cost)",
         "cost CV",
         "CV",
+    ),
+    Dimension(
+        "cost_p95",
+        "F · bill tail",
+        "per-task cost, p95 in USD (naive per-task cost)",
+        "cost tail (p95)",
+        "p95$",
     ),
 )
 
 SPEC = FigureSpec(
     title="The frontier is not one set — it changes with the axis you buy on",
     reading=(
-        "FIVE PANELS, ONE PLANE EACH, AND A MATRIX. Panels A-E share the same y axis — pass "
+        "SIX PANELS, ONE PLANE EACH, AND A MATRIX. Panels A-F share the same y axis — pass "
         "rate over the scored corpus — and differ only in what x costs: dollars (log, because "
         "the strategies span two decades), provider calls, the p95 session tail, output "
-        "tokens, and the coefficient of variation of per-task cost. Panels B and D are PER "
-        "TASK and are counted only over the paths that carry real counts, because an imputed "
-        "cell records no calls and no tokens; panel C is counted on every scored task. THE "
-        "TWO DOLLAR AXES ARE "
-        "NOT ONE COST MODEL: panel A is the cache-aware total, panel E is the dispersion "
-        "of the NAIVE per-task cost, and the panel labels say which is which. The green line "
-        "in each "
+        "tokens, the coefficient of variation of per-task cost, and the p95 per-task bill. "
+        "Panels B and D are PER TASK and are counted only over the paths that carry real "
+        "counts, because an imputed cell records no calls and no tokens; panels C, E and F "
+        "are counted on every scored task. THE DOLLAR AXES ARE NOT ONE COST MODEL: panel A "
+        "is the cache-aware corpus total, panels E and F are the CV and p95 of the NAIVE "
+        "per-task cost, and the panel labels say which is which. The green line in each "
         "panel joins that panel's Pareto frontier, computed on that panel's own two axes. "
         "MARKER SHAPE CARRIES CLASS, never colour alone: a circle can be configured today, a "
         "blue square is blocked, an X is a control that must never ship, a star is a bound "
@@ -144,17 +151,17 @@ SPEC = FigureSpec(
         "key. FILL, not hue, carries membership: a marker is filled only when it is on that "
         "panel's frontier, and only a circle can be — every other mark is an outline, which "
         "is also what keeps a frontier circle visible where two rows land on the same point. "
-        "PANEL F IS THE FINDING. One row per configurable strategy, one column per dimension, "
+        "PANEL G IS THE FINDING. One row per configurable strategy, one column per dimension, "
         "and a filled cell where that strategy is on that dimension's frontier. Read a ROW to "
         "see how much of a strategy's optimality survives changing the currency; read a COLUMN "
         "to see who you would buy if that column were the only thing you cared about. The "
-        "count at the right of each row is how many of the five it holds. THE DOTTED RULE "
-        "across A-E is the pass rate most of the drawn rows share EXACTLY; it is named in "
+        "count at the right of each row is how many of the six it holds. THE DOTTED RULE "
+        "across A-F is the pass rate most of the drawn rows share EXACTLY; it is named in "
         "panel C's right margin and explained in the notes, and along it the panels rank on x "
         "rather than trading quality for it."
     ),
     goal=(
-        "Look for a row of panel F that is filled all the way across — a strategy that is "
+        "Look for a row of panel G that is filled all the way across — a strategy that is "
         "optimal whatever you are buying. There is none. Then read the row of whichever "
         "column you actually pay in, because that, and not the cost panel alone, is the "
         "frontier your deployment sits on."
@@ -182,6 +189,11 @@ SPEC = FigureSpec(
             "predictable bill; high means the total is carried by a few expensive tasks.",
         ),
         (
+            "cost tail (p95)",
+            "the 95th percentile of naive per-task cost in dollars. Measures how large a "
+            "single worst-case task bill gets under each strategy.",
+        ),
+        (
             "excluded",
             "a row missing a value on a panel's axis is dropped from THAT panel's frontier "
             "rather than read as zero — a missing value coerced to zero is un-dominated by "
@@ -204,16 +216,16 @@ SPEC = FigureSpec(
         # The prose "not independent" claim this tuple used to carry is now MEASURED and
         # emitted at render time by `_dependence_limit`, from the same rows the panels plot.
         "TWO COST MODELS SHARE THIS CANVAS. Panel A's dollars are the cache-aware total "
-        "(`TotalCost_cacheaware`, the column cost_quality_frontier.png ranks on); panel E's "
-        "CV is the dispersion of the NAIVE per-task cost (`TotalCost`), because the "
+        "(`TotalCost_cacheaware`, the column cost_quality_frontier.png ranks on); panels E "
+        "and F are the CV and p95 of the NAIVE per-task cost (`TotalCost`), because the "
         "cache-aware discount is published as a row total and there is no per-task "
-        "cache-aware series to take a CV of. The panel labels carry the difference; a "
-        "reader must not read A and E as two views of one bill.",
+        "cache-aware series to take a CV or percentile of. The panel labels carry the "
+        "difference; a reader must not read A, E and F as views of one bill.",
         "The y axis is the same imputation-biased pass rate every figure in this set uses: "
-        "every filled cell is a pass, so all five frontiers sit on quality numbers biased "
+        "every filled cell is a pass, so all six frontiers sit on quality numbers biased "
         "upward by the share evidence_basis.png publishes.",
         "The dollar axis rests on an ASSUMED cache hit rate, as cost_quality_frontier.png's "
-        "does. THE OTHER FOUR ARE COUNTED, NOT MODELLED — but two of them are counted over a "
+        "does. THE OTHER FIVE ARE COUNTED, NOT MODELLED — but two of them are counted over a "
         "SUBSET, not over the corpus: an imputed cell records no calls and no tokens at all, "
         "so panels B and D are per-task rates over each row's counted paths only, and the "
         "note below gives how much of each row that is. Panel C is counted on every scored "
@@ -335,11 +347,11 @@ def _dependence_limit(
     )
     duplicate = f" {'; '.join(shared)}." if shared else ""
     return (
-        "The five dimensions are NOT independent, and this is the size of it — "
-        f"{measured}. A cascade that re-attempts spends more calls, more output tokens and "
-        f"more sessions at once, so those axes move together.{duplicate} The figure claims "
-        "only that MEMBERSHIP differs across them, which is a statement about the ordering, "
-        "not a claim that the axes measure five separate things."
+        "The six dimensions are NOT independent, and this is the size of it — "
+        f"{measured}. A cascade that re-attempts spends more calls, more output tokens, "
+        f"more sessions and a higher p95 bill at once, so those axes move together.{duplicate} "
+        "The figure claims only that MEMBERSHIP differs across them, which is a statement "
+        "about the ordering, not a claim that the axes measure six separate things."
     )
 
 
@@ -531,9 +543,9 @@ def _draw_panel(
 
 
 def _draw_matrix(ax: Axes, order: list[str], front: dict[str, dict[str, bool]]) -> None:
-    """Panel F: one filled cell per (strategy, dimension) pair that is on the frontier."""
-    ax.set_xlim(-0.6, len(DIMENSIONS) + 0.45)
-    ax.set_ylim(-0.95, len(order) - 0.05)
+    """Panel G: one filled cell per (strategy, dimension) pair that is on the frontier."""
+    ax.set_xlim(-0.6, len(DIMENSIONS) + 0.55)
+    ax.set_ylim(-1.0, len(order) - 0.05)
     for yi, name in enumerate(order):
         y = len(order) - 1 - yi
         held = 0
@@ -542,9 +554,9 @@ def _draw_matrix(ax: Axes, order: list[str], front: dict[str, dict[str, bool]]) 
             held += int(on)
             ax.add_patch(
                 Rectangle(
-                    (xi - 0.4, y - 0.3),
-                    0.8,
-                    0.6,
+                    (xi - 0.38, y - 0.30),
+                    0.76,
+                    0.60,
                     facecolor=_PARETO if on else "none",
                     edgecolor=_PARETO if on else _OTHER,
                     linewidth=1.0,
@@ -557,7 +569,7 @@ def _draw_matrix(ax: Axes, order: list[str], front: dict[str, dict[str, bool]]) 
                 "✓" if on else "·",
                 ha="center",
                 va="center",
-                fontsize=10 if on else 9,
+                fontsize=9.5 if on else 9,
                 color="#ffffff" if on else _OTHER,
                 zorder=3,
             )
@@ -574,7 +586,7 @@ def _draw_matrix(ax: Axes, order: list[str], front: dict[str, dict[str, bool]]) 
     ax.set_yticklabels(order, fontsize=8)
     ax.set_xticks(range(len(DIMENSIONS)))
     ax.set_xticklabels([d.short for d in DIMENSIONS], fontsize=8)
-    # The header belongs ABOVE the matrix: below it, the five column names shared a strip with
+    # The header belongs ABOVE the matrix: below it, the six column names shared a strip with
     # the fill key and the two rows of text ran together.
     ax.xaxis.set_ticks_position("top")
     ax.xaxis.set_label_position("top")
@@ -583,14 +595,14 @@ def _draw_matrix(ax: Axes, order: list[str], front: dict[str, dict[str, bool]]) 
         spine.set_visible(False)
     ax.text(
         -0.55,
-        -0.75,
+        -0.78,
         "filled = on that dimension's frontier   ·   open = dominated on it",
         fontsize=7.5,
         color=plot_frame.MUTED,
         ha="left",
         va="center",
     )
-    plot_frame.panel_label(ax, "F · membership, per dimension")
+    plot_frame.panel_label(ax, "G · membership, per dimension")
 
 
 def _key(ax: Axes, drawn: set[str]) -> None:
@@ -636,7 +648,7 @@ def _annotations(
         f"{len(order)} configurable strategies over {len(DIMENSIONS)} dimensions, "
         f"{n_drawn} rows drawn",
         f"best row holds {best} of {len(DIMENSIONS)}"
-        + ("" if best == len(DIMENSIONS) else " — no strategy holds all five"),
+        + ("" if best == len(DIMENSIONS) else " — no strategy holds all six"),
     ]
     default_held = held.get(ctxmod.DEFAULT_STRATEGY)
     if default_held is not None:
@@ -692,7 +704,7 @@ def _annotations(
 
 
 def render(ctx: ctxmod.RoutingContext) -> Path | None:
-    """Draw pareto_dimensions.png — five quality-vs-cost-of-something planes plus the matrix."""
+    """Draw pareto_dimensions.png — six quality-vs-cost-of-something planes plus the matrix."""
     rows = _plotted(ctx)
     live = [str(r["strategy"]) for r in rows if is_live(str(r["strategy"]))]
     if len(rows) < 2 or not live:
@@ -705,7 +717,7 @@ def render(ctx: ctxmod.RoutingContext) -> Path | None:
     )
     quality = [q for r in rows if (q := _num(r, _QUALITY)) is not None]
     span = max(quality) - min(quality)
-    # Asymmetric headroom on purpose: five strategies share one pass rate at the top of this
+    # Asymmetric headroom on purpose: seven strategies share one pass rate at the top of this
     # corpus, so the label ladder climbs from there and needs the room above it. The axis is
     # clipped to the data range rather than 0-100 for the reason cost_quality_frontier gives —
     # a 20-point band on a full scale is a flat line — and every panel carries the same limits
@@ -715,15 +727,19 @@ def render(ctx: ctxmod.RoutingContext) -> Path | None:
     ylim = (min(quality) - max(span * 0.10, 0.5), min(100.0, max(quality) + max(span * 0.34, 1.5)))
 
     size = plot_frame.WIDE_TALL
-    fig, axes = plot_frame.subplots(size, 2, 3)
-    flat = list(axes.flat)
+    fig = plot_frame.new_figure(size)
+    # Six scatter planes across the top two rows (2x3) plus the membership matrix G spanning
+    # the compact bottom row so every plane keeps equal aspect while G gets full breathing room.
+    gs = fig.add_gridspec(3, 3, height_ratios=[1.05, 1.05, 0.72])
+    flat = [fig.add_subplot(gs[r, c]) for r in range(2) for c in range(3)]
+    matrix_ax = fig.add_subplot(gs[2, :])
     unplaced: list[str] = []
     tie_value, n_tied, _passes = _tie(rows)
     tie = tie_value if n_tied > 1 else None
     for ax, dim in zip(flat, DIMENSIONS, strict=False):
-        # The two panels whose leftmost marker crowds the axis get a wider margin and a
-        # repeated compact key; the crowded top row keeps the default so it does not shrink.
-        sparse = dim.panel.startswith(("C ", "E "))
+        # Panels whose leftmost marker crowds the axis get a wider margin and a repeated
+        # compact key; the crowded top-left panel keeps the full legend.
+        sparse = dim.panel.startswith(("C ", "E ", "F "))
         unplaced += _draw_panel(
             ax,
             dim,
@@ -732,15 +748,17 @@ def render(ctx: ctxmod.RoutingContext) -> Path | None:
             ylim,
             tie,
             x_margin=0.32 if sparse else 0.18,
-            compact_key=sparse,
+            compact_key=dim.panel.startswith(("C ", "F ")),
         )
+        if dim.column == "cost_p95":
+            # Keep generous left margin for Always-Cheap's label while hiding negative dollar ticks.
+            lo_x, hi_x = ax.get_xlim()
+            ax.set_xlim(max(lo_x, -0.18), hi_x)
+            ax.set_xticks([t for t in ax.get_xticks() if t >= -1e-9 and t <= hi_x])
     edge = _tie_edge_label(rows)
     if edge is not None and tie is not None:
-        # THE RULE IS DATA, ITS LABEL IS NOT. The dotted line stays on the plane because seven
-        # strategies really do sit on it; the words move to the margin, which costs no data
-        # area. Panel C is the one scatter whose right edge is the FIGURE edge — A and B abut a
-        # neighbour's tick labels, D and E sit under them — so a right-hand tick there collides
-        # with nothing, and constrained layout reserves the width for it.
+        # THE RULE IS DATA, ITS LABEL IS NOT. Panel C's right edge is the figure edge, so a
+        # right-hand tick there collides with nothing and constrained layout reserves its width.
         edge_ax = flat[2].secondary_yaxis("right")
         edge_ax.set_yticks([tie])
         edge_ax.set_yticklabels([edge], fontsize=6.8, color=_OTHER)
@@ -749,7 +767,7 @@ def render(ctx: ctxmod.RoutingContext) -> Path | None:
     for ax in (flat[0], flat[3]):
         ax.set_ylabel("pass rate (%)", fontsize=8.5)
     _key(flat[0], {str(r["strategy"]) for r in rows})
-    _draw_matrix(flat[5], order, front)
+    _draw_matrix(matrix_ax, order, front)
     return plot_frame.save(
         fig,
         ctx.out_dir / "pareto_dimensions.png",

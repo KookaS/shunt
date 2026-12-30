@@ -294,7 +294,7 @@ claim. Task identity accounts for ~57% of outcome variance, so there is structur
 there; this encoder does not reach it.
 
 Routing quality *fell* when the input was corrected: kNN went from 81.71% to
-**77.72%**, which is inside noise of always-cheap's 75.54%. The 106-character label
+**76.80%**, which is inside noise of always-cheap's 75.14%. The 106-character label
 was not merely uninformative, it was mildly leaky — the repo name it carried is a
 weak difficulty proxy. Given the right input, the learned router is not
 distinguishable from the trivial policy. Figures:
@@ -382,6 +382,75 @@ And ~90% of the headroom is mechanical, which bounds the entire remaining prize
 for a perfect difficulty predictor at **about $7.0 on a $94.37 base**. That number
 is the honest answer to "how much is routing intelligence worth here", and it is
 small.
+
+## Static codebase-context routing: falsified at 500 tasks
+
+After prompt embeddings failed to beat chance on turn 1, the obvious next
+question was whether **scanning the target repository itself** — lexical BM25
+retrieval and query-performance-prediction (QPP) uncertainty, candidate-only
+dense code embeddings (`jina-code`), AST import/call-graph Personalized PageRank
+blast radius, and git churn/co-change history — could predict cheap-model
+failure before spending a cheap session.
+
+We first bounded the headroom by binormal deferral simulation against
+`Price-Cascade` across three subsets of the routing matrix (the 181-task
+published matrix, the 166-task strictly unimputed `Price-Cascade` path, and the
+59-task hard-selected slice where all four rungs were measured). Under a
+six-condition dominance gate (requiring cost and session wins plus non-worse
+`cost_p95` tail bills), a turn-1 deferral classifier needs **AUROC ≥ 0.76–0.78**
+for a 50% joint pass probability and **≥ 0.82–0.84** for 80% — and only
+two-stage deferral unlocks more than 5% oracle cost reduction (`+14.23%`).
+
+We then evaluated all five static codebase feature families plus fused and
+prompt-embedding hybrids across **500 SWE-bench Verified tasks** under
+leave-one-repo-out (LORO) cross-validation after repairing every extractor bug
+(non-test source filtering, full-body BM25, true `src/`/`lib/` relative AST
+import resolution reaching 99.0% on `src/`/`lib/` repos and 99.7% pooled across
+all 12 repos, `--no-merges` git history with rename tracking, and clean top-3
+function chunks):
+
+- **Localization worked; difficulty prediction did not.** Clean non-test BM25
+  reached **79.8% Recall@5** and **88.0% Recall@10** on gold files (39.4% gold
+  hunk capture inside 4K-char windows). Yet pure non-transductive static
+  codebase arms peaked at **0.567 LORO AUROC** (below passive `<1 ms` wire
+  metadata alone at `0.571`), and the best hybrid (`A5_v2 + E1` random forest)
+  reached **0.600** — **0 of 23** tested specifications cleared the repo-aware
+  permutation null (`p95 = 0.636`).
+- **Positive controls proved the label is learnable.** On the exact same 500
+  tasks and LORO split, human difficulty labels reached **0.739** and oracle
+  gold patch size reached **0.768**, confirming the null is a real property of
+  static pre-execution codebase features rather than a broken evaluation harness.
+
+**Decision:** Do not wire a static codebase scanner into the live router proxy.
+Keep zero-ML verification-backed escalation (`session_cascade`) as the default.
+
+## Prompt-augmentation localization pilot (Class B): quarantined as invalid
+
+A 20-task live pilot testing whether injecting retrieved file hints (`b1`) or a
+2-turn cheap scout summary (`b2`) lifts cheap-model solve rates was
+**quarantined as an inconclusive / invalid instrument** rather than recorded as
+a negative result. Adversarial audit uncovered four groups of defects (six audit
+findings) that voided the comparison:
+
+1. **Silent upstream model alias rerouting:** All 646/646 API responses in `b2`
+   returned a newer model snapshot (`deepseek-flash`), lifting the baseline `b0`
+   from 50% historical to 90% live (`18/20`).
+2. **Open container internet access:** 9 of 20 `b2` scout runs fetched upstream
+   PR patches or hidden test lines directly from GitHub.
+3. **One winnable task & zero statistical power:** One failing task passed all
+   242/242 pytest tests yet graded false due to a harness parametrize-ID
+   mismatch (`[unit0]` vs `[]`), leaving `18/19` (`94.7%`) gradable baseline
+   passes and 0% conditional McNemar power.
+4. **Injector truncation & prompt-framing regression:** `b1` returned 92%
+   distractor slots (`35%` Hit@5); `b2` truncated 76.5% of inspected gold files
+   at 3,200 characters and caused a framing regression on one task by placing
+   unverified scout text inside `<pr_description>`.
+
+**Prerequisites before any future Class B rerun:** block container internet
+(`--network none`), log and fail closed on `response.model` mismatch, filter out
+harness-broken tasks, sample fresh tasks targeting a 40–60% baseline pass rate,
+include a gold-file oracle control arm, and inject advisory file/line locations
+only (never prescriptive fix code) structurally outside `<pr_description>`.
 
 ## Contributing
 

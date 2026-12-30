@@ -1,0 +1,11 @@
+/* Subtle dark-mode frame for light-ground benchmark PNG figures in Material slate mode */
+[data-md-color-scheme="slate"] .md-typeset img[src$=".png"] {
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Prevent MkDocs Material from splitting short strategy identifiers mid-word inside table cells */
+.md-typeset table td code {
+  white-space: nowrap;
+  word-break: normal;
+}

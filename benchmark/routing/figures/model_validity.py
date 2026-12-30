@@ -312,7 +312,8 @@ SPEC = FigureSpec(
             "evidenced",
             "at least one measured cell in either channel (paid or free). NARROWER than the "
             "roster: the roster also names live slots and collection-only listings with no "
-            "committed measurement, so 34 identities named is not 27 evidenced",
+            "committed measurement, so the named roster is strictly larger than the "
+            "evidenced subset",
         ),
         (
             "capability measured",

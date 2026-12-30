@@ -341,7 +341,7 @@ Read these before trusting a routing decision.
 - **This rule is off unless you turn it on, and on this corpus turning it on cost
   money.** The default `session_cascade` never embeds. Selecting `knn_semantic_cascade` opens
   the same ladder on the kNN pick and, on the offline corpus, reached the *same* pass
-  rate for **$9.78 more** cache-aware — see
+  rate for **$3.48 more** cache-aware (`$26.88` vs `$23.40`) — see
   [the shipped default, measured](results.md#the-shipped-default-and-the-routing-model-priced-against-it)
   for the number and for the reason it may understate the routing model in live use.
 - **The cascade numbers are an offline replay from a fresh tree.** Live, an escalated
@@ -408,32 +408,29 @@ measured cross-model comparison.
 
 **Measured verdict — none cleared the inference bar, so none is wired into the product.** The
 pre-registered gate was: match `session_cascade`'s pass rate within 5pp at *lower* model+judge cost.
-On the 184-task corpus:
+On the 181-task corpus (`strategy_summary.csv`):
 
 | row | pass rate | cache-aware cost | verdict |
-|---|---|---|---|
-| `session_cascade` (shipped) | 96.74% | $28.71 | baseline |
-| `knn_difficulty_cascade` | 96.74% | $29.01 | equal quality, **more** expensive |
-| `difficulty_band_cascade` | 96.74% | $29.92 | equal quality, more expensive |
-| `knn_difficulty` (control) | 75.54% | $1.80 | == always-cheap; never escalates |
+|---|---:|---:|---|
+| `session_cascade` (shipped) | 97.24% | $23.40 | baseline |
+| `knn_difficulty_cascade` | 97.24% | $23.70 | equal quality, **more** expensive |
+| `difficulty_band_cascade` | 97.24% | $23.70 | equal quality, **more** expensive |
+| `knn_difficulty` (control) | 75.14% | $1.77 | == always-cheap; never escalates |
 
-The difficulty cascades' model cost is `session_cascade`'s plus the judge bill:
-`knn_difficulty_cascade`'s is exactly that ($28.71 + $0.30) — its difficulty pick opened
-on the cheapest rung on all 184 tasks, so it replays `session_cascade`'s ladder verbatim —
-while `difficulty_band_cascade`'s band pick opens above rung 0 on 12 tasks (picking
-qwen3.7-plus), which is the ~$0.90 more of model cost. The difficulty pick bought nothing
-on this corpus either way — the judge bill is pure addition. On the completed scoring
+Both difficulty cascades' model cost equals `session_cascade`'s plus the `$0.30` judge bill
+(`$23.40 + $0.30 = $23.70`): on the 181-task completed scoring basis, both difficulty picks open
+on the cheapest rung (`deepseek-v4-flash`) across all 181 tasks, so both replay `session_cascade`'s
+ladder verbatim — the judge bill is pure addition. On the completed scoring
 basis — the house basis every frontier row uses, disclosed in this section's figure limits —
 the single-shot row collapses to always-cheap: deepseek-v4-flash's neighbour pass rate
 clears the 0.6 eligibility bar in every completed-matrix difficulty neighbourhood, so the
-rule's cheapest-eligible pick is deepseek on all 184 scored tasks. That collapse is a
+rule's cheapest-eligible pick is deepseek on all 181 scored tasks. That collapse is a
 property of the completed scoring basis, not a corpus invariant: on the raw 200-task
-matrix the same pick routes 28 tasks to kimi-k3, and an oracle label (the task's own
-outcome) would move 45 of the 184 picks off deepseek — the oracle pick still lands on
-deepseek for 139 of 184
-tasks — so a strong-enough label WOULD shift the routing, and the measured +0.027 LOO
-label is simply not strong enough. The falsification stands on both
-bases: on the raw 200-task matrix the difficulty cascade run loses quality against
+matrix the same pick routes 28 tasks to kimi-k3, and on the earlier 184-task snapshot an oracle
+label (the task's own outcome) moved 45 of 184 picks off deepseek (still landing on deepseek for
+139 of 184 tasks) <!-- frozen-value: n=184, date=2026-08-26, run=abf44c4 --> — so a strong-enough label WOULD
+shift the routing, and the measured +0.027 LOO label is simply not strong enough. The falsification
+stands on both bases: on the raw 200-task matrix the difficulty cascade run loses quality against
 `session_cascade` (164 passes vs 170) at similar cost, so neither basis changes the verdict.
 This is the predict-then-cascade finding restated on a second axis: on this corpus
 the **verification ladder dominates prediction** — whatever the pick, the ladder reaches
@@ -809,13 +806,13 @@ Every strategy holds the same rank at every gamma on the grid, so the ladder's o
 
 ![The frontier is not one set — it changes with the axis you buy on](assets/figures/routing/pareto_dimensions.png)
 
-*4 configurable strategies over 5 dimensions, 12 rows drawn · best row holds 4 of 5 — no strategy holds all five · the shipped default (Session-Cascade) holds 2 of 5 · no row excluded for a missing value*
+*4 configurable strategies over 6 dimensions, 12 rows drawn · best row holds 5 of 6 — no strategy holds all six · the shipped default (Session-Cascade) holds 3 of 6 · no row excluded for a missing value*
 > **Caveat.** Only configurable strategies enter a frontier; bounds, controls and blocked rows are drawn, never ranked.
-**Reading.** FIVE PANELS, ONE PLANE EACH, AND A MATRIX. Panels A-E share the same y axis — pass rate over the scored corpus — and differ only in what x costs: dollars (log, because the strategies span two decades), provider calls, the p95 session tail, output tokens, and the coefficient of variation of per-task cost. Panels B and D are PER TASK and are counted only over the paths that carry real counts, because an imputed cell records no calls and no tokens; panel C is counted on every scored task. THE TWO DOLLAR AXES ARE NOT ONE COST MODEL: panel A is the cache-aware total, panel E is the dispersion of the NAIVE per-task cost, and the panel labels say which is which. The green line in each panel joins that panel's Pareto frontier, computed on that panel's own two axes. MARKER SHAPE CARRIES CLASS, never colour alone: a circle can be configured today, a blue square is blocked, an X is a control that must never ship, a star is a bound unreachable by design. Only circles enter a frontier, so a hindsight oracle is drawn beside the strategies it bounds without ever being ranked as one of them. Only the configurable rows are named on the plane; the rest are read off their shape and the key. FILL, not hue, carries membership: a marker is filled only when it is on that panel's frontier, and only a circle can be — every other mark is an outline, which is also what keeps a frontier circle visible where two rows land on the same point. PANEL F IS THE FINDING. One row per configurable strategy, one column per dimension, and a filled cell where that strategy is on that dimension's frontier. Read a ROW to see how much of a strategy's optimality survives changing the currency; read a COLUMN to see who you would buy if that column were the only thing you cared about. The count at the right of each row is how many of the five it holds. THE DOTTED RULE across A-E is the pass rate most of the drawn rows share EXACTLY; it is named in panel C's right margin and explained in the notes, and along it the panels rank on x rather than trading quality for it.
+**Reading.** SIX PANELS, ONE PLANE EACH, AND A MATRIX. Panels A-F share the same y axis — pass rate over the scored corpus — and differ only in what x costs: dollars (log, because the strategies span two decades), provider calls, the p95 session tail, output tokens, the coefficient of variation of per-task cost, and the p95 per-task bill. Panels B and D are PER TASK and are counted only over the paths that carry real counts, because an imputed cell records no calls and no tokens; panels C, E and F are counted on every scored task. THE DOLLAR AXES ARE NOT ONE COST MODEL: panel A is the cache-aware corpus total, panels E and F are the CV and p95 of the NAIVE per-task cost, and the panel labels say which is which. The green line in each panel joins that panel's Pareto frontier, computed on that panel's own two axes. MARKER SHAPE CARRIES CLASS, never colour alone: a circle can be configured today, a blue square is blocked, an X is a control that must never ship, a star is a bound unreachable by design. Only circles enter a frontier, so a hindsight oracle is drawn beside the strategies it bounds without ever being ranked as one of them. Only the configurable rows are named on the plane; the rest are read off their shape and the key. FILL, not hue, carries membership: a marker is filled only when it is on that panel's frontier, and only a circle can be — every other mark is an outline, which is also what keeps a frontier circle visible where two rows land on the same point. PANEL G IS THE FINDING. One row per configurable strategy, one column per dimension, and a filled cell where that strategy is on that dimension's frontier. Read a ROW to see how much of a strategy's optimality survives changing the currency; read a COLUMN to see who you would buy if that column were the only thing you cared about. The count at the right of each row is how many of the six it holds. THE DOTTED RULE across A-F is the pass rate most of the drawn rows share EXACTLY; it is named in panel C's right margin and explained in the notes, and along it the panels rank on x rather than trading quality for it.
 
-**What to look for.** Look for a row of panel F that is filled all the way across — a strategy that is optimal whatever you are buying. There is none. Then read the row of whichever column you actually pay in, because that, and not the cost panel alone, is the frontier your deployment sits on.
+**What to look for.** Look for a row of panel G that is filled all the way across — a strategy that is optimal whatever you are buying. There is none. Then read the row of whichever column you actually pay in, because that, and not the cost panel alone, is the frontier your deployment sits on.
 
-**Terms.** *frontier (per dimension)* — no other LIVE strategy is at least as good on BOTH that panel's axes and strictly better on one. Computed per panel by the same routine the summary's Pareto column uses, over that panel's axis pair rather than a fixed one. *live* — the router may be configured with this strategy today — derived from the product's own LIVE_STRATEGIES, never restated in the benchmark. *session tail (p95)* — the 95th percentile of sessions spent per task. A cascade buys its pass rate by re-attempting, and this is what the worst tasks pay for that. *cost CV* — standard deviation of per-task cost divided by the mean. Low means a predictable bill; high means the total is carried by a few expensive tasks. *excluded* — a row missing a value on a panel's axis is dropped from THAT panel's frontier rather than read as zero — a missing value coerced to zero is un-dominated by construction, which certifies 'measured nothing' as optimal.
+**Terms.** *frontier (per dimension)* — no other LIVE strategy is at least as good on BOTH that panel's axes and strictly better on one. Computed per panel by the same routine the summary's Pareto column uses, over that panel's axis pair rather than a fixed one. *live* — the router may be configured with this strategy today — derived from the product's own LIVE_STRATEGIES, never restated in the benchmark. *session tail (p95)* — the 95th percentile of sessions spent per task. A cascade buys its pass rate by re-attempting, and this is what the worst tasks pay for that. *cost CV* — standard deviation of per-task cost divided by the mean. Low means a predictable bill; high means the total is carried by a few expensive tasks. *cost tail (p95)* — the 95th percentile of naive per-task cost in dollars. Measures how large a single worst-case task bill gets under each strategy. *excluded* — a row missing a value on a panel's axis is dropped from THAT panel's frontier rather than read as zero — a missing value coerced to zero is un-dominated by construction, which certifies 'measured nothing' as optimal.
 
 **Notes.** Every panel ranks the CONFIGURABLE rows only. Bounds, controls and blocked rows are drawn at their measured position and never enter a frontier, because a frontier anchored on a point no operator can select describes an operating point nobody can buy.
 Calls, output tokens and the session tail are the countable quantities latency is made of, not a measured latency. Nothing in this corpus times a request.
@@ -826,10 +823,11 @@ provider calls: frontier = Always-Frontier, kNN-semantic-cascade
 session tail (p95): frontier = Always-Frontier, Session-Cascade, kNN-semantic-cascade
 output tokens: frontier = Always-Cheap, Always-Frontier, kNN-semantic-cascade
 cost CV: frontier = Always-Frontier, kNN-semantic-cascade
-Always-Frontier: on 4 of 5 frontiers
-kNN-semantic-cascade: on 4 of 5 frontiers
-Always-Cheap: on 2 of 5 frontiers
-Session-Cascade: on 2 of 5 frontiers
+cost tail (p95): frontier = Always-Cheap, Always-Frontier, Session-Cascade, kNN-semantic-cascade
+Always-Frontier: on 5 of 6 frontiers
+kNN-semantic-cascade: on 5 of 6 frontiers
+Always-Cheap: on 3 of 6 frontiers
+Session-Cascade: on 3 of 6 frontiers
 counted paths for panels B and D — Always-Cheap: 171 of 181 scored task(s)
 counted paths for panels B and D — Always-Frontier: 94 of 181 scored task(s)
 counted paths for panels B and D — Difficulty-Band-cascade: 166 of 181 scored task(s)
@@ -843,9 +841,40 @@ counted paths for panels B and D — kNN-semantic-cascade: 168 of 181 scored tas
 counted paths for panels B and D — kNN-semantic-cascade (within-task): 170 of 181 scored task(s)
 counted paths for panels B and D — kNN-semantic-tier: 173 of 181 scored task(s)
 
-**Limits.** TWO COST MODELS SHARE THIS CANVAS. Panel A's dollars are the cache-aware total (`TotalCost_cacheaware`, the column cost_quality_frontier.png ranks on); panel E's CV is the dispersion of the NAIVE per-task cost (`TotalCost`), because the cache-aware discount is published as a row total and there is no per-task cache-aware series to take a CV of. The panel labels carry the difference; a reader must not read A and E as two views of one bill. The y axis is the same imputation-biased pass rate every figure in this set uses: every filled cell is a pass, so all five frontiers sit on quality numbers biased upward by the share evidence_basis.png publishes. The dollar axis rests on an ASSUMED cache hit rate, as cost_quality_frontier.png's does. THE OTHER FOUR ARE COUNTED, NOT MODELLED — but two of them are counted over a SUBSET, not over the corpus: an imputed cell records no calls and no tokens at all, so panels B and D are per-task rates over each row's counted paths only, and the note below gives how much of each row that is. Panel C is counted on every scored task, because a session count comes from the strategy's own ladder rather than from a cell. Nothing here is scaled up to a corpus total: an unrun cell contributes nothing, never a zero. The five dimensions are NOT independent, and this is the size of it — strongest Spearman rho over the 12 drawn rows: provider calls/session tail (p95) +0.924; session tail (p95)/output tokens +0.924; provider calls/output tokens +0.907. A cascade that re-attempts spends more calls, more output tokens and more sessions at once, so those axes move together. provider calls, cost CV select the IDENTICAL front (Always-Frontier, kNN-semantic-cascade). The figure claims only that MEMBERSHIP differs across them, which is a statement about the ordering, not a claim that the axes measure five separate things.
+**Limits.** TWO COST MODELS SHARE THIS CANVAS. Panel A's dollars are the cache-aware total (`TotalCost_cacheaware`, the column cost_quality_frontier.png ranks on); panels E and F are the CV and p95 of the NAIVE per-task cost (`TotalCost`), because the cache-aware discount is published as a row total and there is no per-task cache-aware series to take a CV or percentile of. The panel labels carry the difference; a reader must not read A, E and F as views of one bill. The y axis is the same imputation-biased pass rate every figure in this set uses: every filled cell is a pass, so all six frontiers sit on quality numbers biased upward by the share evidence_basis.png publishes. The dollar axis rests on an ASSUMED cache hit rate, as cost_quality_frontier.png's does. THE OTHER FIVE ARE COUNTED, NOT MODELLED — but two of them are counted over a SUBSET, not over the corpus: an imputed cell records no calls and no tokens at all, so panels B and D are per-task rates over each row's counted paths only, and the note below gives how much of each row that is. Panel C is counted on every scored task, because a session count comes from the strategy's own ladder rather than from a cell. Nothing here is scaled up to a corpus total: an unrun cell contributes nothing, never a zero. The six dimensions are NOT independent, and this is the size of it — strongest Spearman rho over the 12 drawn rows: provider calls/session tail (p95) +0.924; session tail (p95)/output tokens +0.924; provider calls/output tokens +0.907. A cascade that re-attempts spends more calls, more output tokens, more sessions and a higher p95 bill at once, so those axes move together. provider calls, cost CV select the IDENTICAL front (Always-Frontier, kNN-semantic-cascade). The figure claims only that MEMBERSHIP differs across them, which is a statement about the ordering, not a claim that the axes measure six separate things.
 
-<!-- n: configurable_strategies=4, dimensions=5, excluded_pairs=0 --><!-- generated-by: benchmark.routing.figures.pareto_dimensions -->
+<!-- n: configurable_strategies=4, dimensions=6, excluded_pairs=0 --><!-- generated-by: benchmark.routing.figures.pareto_dimensions -->
+
+### No strategy wins every objective — Utopia distance ranks by priority regime {#fig-utopia-ranking}
+
+![No strategy wins every objective — Utopia distance ranks by priority regime](assets/figures/routing/utopia_ranking.png)
+
+*11 non-oracle strategies ranked over 181 scored tasks · Quality-First #1 overall: Price-Cascade (blocked, d=0.279) · best live: Always-Frontier (#3, d=0.352)*
+> **Caveat.** Top overall (Price-Cascade) is blocked; Always-Frontier* counts 94 of 181 paths (see Limits).
+**Reading.** TWO PANELS ON ONE RANKING PROBLEM. Panel A decomposes each non-oracle strategy's Constrained Utopia-Distance under Quality-First weights (55% quality with a convex floor penalty below Q_max - 3pp, 25% log10 cache-aware cost, 12% latency proxies averaging counted provider calls and output tokens per task, and 8% tail risk averaging p95 sessions and naive p95 per-task cost). Shorter bars are closer to the ideal point z* (best observed value on every axis across committed non-oracle strategies). Each bar's right label quotes its total distance and its signed Naive-P rank (weighted distance to the six live 2D Pareto polylines) to expose where bare Pareto distance inverts quality-first preference. Strategy class is tagged beside each name: [live] is configurable today, [blocked] needs engineering or policy gating, and [ctrl] is a control that must never ship. Panel B tracks how every strategy's rank (#1 at top) shifts across four operator priority regimes: Quality-First (55% Q, 25% C, 12% L, 8% T), Balanced (40% Q, 35% C, 15% L, 10% T), Budget-Tight (25% Q, 55% C, 10% L, 10% T) and Latency-First (40% Q, 15% C, 35% L, 10% T). Solid curves are live strategies; dashed curves are blocked cascades; dotted grey curves are controls and dominated cascades.
+
+**What to look for.** Pick the column in Panel B that matches your deployment's priority regime, read the highest-ranked [live] curve for what you can ship today, and compare it against Panel A's stacked breakdown to see which objective drives its remaining gap to the top blocked candidate.
+
+**Terms.** *Constrained Utopia-Distance* — weighted sum of min-max normalized shortfalls from the ideal point z* over the committed non-oracle reference set across four grouped objective dimensions (quality with convex floor below Q_max - 3pp, log10 cost, latency proxies, tail risk). Lower is better; 0 would match the best non-oracle strategy on every axis simultaneously (axes remain empirically correlated across groups). *quality floor* — Q_max minus 3.0 percentage points. Strategies below this band incur an extra convex quality penalty (0.50 * excess^1.5 over the normalized shortfall below the floor) so a cheap low-accuracy policy cannot buy back rank #1 under quality-first weights. *Naive-P rank* — rank by weighted Euclidean distance to the six live 2D Pareto polylines (signed: 0 when on or undominated by the live frontier). Shown as a diagnostic contrast — it rewards being anywhere on a frontier, including at -22pp quality.
+
+**Notes.** Oracle (the hindsight bound) is excluded from both the Utopia reference bounds and the rankings, because no deployable router can observe realised task outcomes.
+Latency and tail groups use countable proxies (provider calls, output tokens, p95 sessions, naive p95 cost), not wall-clock stopwatch timings.
+An asterisk (*) on Always-Frontier marks partial counted-path coverage on panels B and D of pareto_dimensions.png; see Limits for its measured-only rank sensitivity.
+Price-Cascade (blocked): Quality-First #1 (d=0.279), Balanced #1, Budget-Tight #4, Latency-First #3, Naive-P #1
+kNN-semantic-cascade (within-task) (blocked): Quality-First #2 (d=0.284), Balanced #2, Budget-Tight #5, Latency-First #2, Naive-P #2
+Always-Frontier (live): Quality-First #3 (d=0.352), Balanced #5, Budget-Tight #11, Latency-First #1, Naive-P #7
+Session-Cascade (live): Quality-First #4 (d=0.366), Balanced #6, Budget-Tight #6, Latency-First #8, Naive-P #4
+kNN-semantic-cascade (live): Quality-First #5 (d=0.366), Balanced #9, Budget-Tight #9, Latency-First #7, Naive-P #3
+Difficulty-Band-cascade (blocked): Quality-First #6 (d=0.367), Balanced #7, Budget-Tight #7, Latency-First #9, Naive-P #5
+kNN-difficulty-cascade (blocked): Quality-First #7 (d=0.367), Balanced #8, Budget-Tight #8, Latency-First #10, Naive-P #6
+Always-Cheap (live): Quality-First #8 (d=0.573), Balanced #3, Budget-Tight #1, Latency-First #4, Naive-P #9
+kNN-difficulty (control): Quality-First #9 (d=0.584), Balanced #4, Budget-Tight #2, Latency-First #5, Naive-P #10
+kNN-semantic (control): Quality-First #10 (d=0.611), Balanced #10, Budget-Tight #3, Latency-First #6, Naive-P #8
+kNN-semantic-tier (blocked): Quality-First #11 (d=0.933), Balanced #11, Budget-Tight #10, Latency-First #11, Naive-P #11
+
+**Limits.** PARTIAL-COVERAGE SENSITIVITY ON ALWAYS-FRONTIER. Always-Frontier's provider calls and output tokens are counted only over its non-imputed paths (a substantially smaller share than the cascade rows). When Always-Frontier is scored on its measured-only pass rate instead of the imputation-filled corpus pass rate, it drops below the quality floor and falls out of the top tier while Price-Cascade remains #1. TWO COST MODELS SHARE THE SCORE. The cost group uses the cache-aware corpus total (`TotalCost_cacheaware`), whereas the tail-cost half of the tail group uses the naive per-task p95 (`cost_p95`), because no per-task cache-aware series is published. The pass-rate axis is the same imputation-biased pass rate every figure in this set uses; every imputed cell is a pass, biasing quality upward by the share evidence_basis.png publishes. Rankings depend on the chosen weight regime, the convex floor parameters (gain=0.50, exponent=1.5 below Q_max - 3.0pp), and the min-max normalization bounds computed over the 11 committed non-oracle strategies. Panel B exposes weight-regime sensitivity across four operator regimes; adding or removing reference strategies can also shift the min-max bounds.
+
+<!-- n: live_strategies=4, regimes=4, strategies=11 --><!-- generated-by: benchmark.routing.figures.utopia_ranking -->
 ### Only the measured live pool is inference-valid; the rest are named, not dropped {#fig-model-validity}
 
 ![Only the measured live pool is inference-valid; the rest are named, not dropped](assets/figures/routing/model_validity.png)
@@ -856,7 +885,7 @@ counted paths for panels B and D — kNN-semantic-tier: 173 of 181 scored task(s
 
 **What to look for.** Read the valid rows first — they are the only models the other routing figures show. Then read panel B to see that the excluded models are excluded for DIFFERENT reasons: a dominated benchmark model, an unmeasured frontier slot, and a collection-only probe are not the same kind of absence and must not be collapsed into one.
 
-**Terms.** *canonical identity* — the weights slug (`model_version`), so the same weights served by several providers are ONE row and a provider prefix or `-free` marker is never a name *inference-valid* — in the packaged live pool AND triage pass (KEEP or EXCEPTION) AND capability rank measured AND coverage >= K measured default-arm cells (declared default arm, sole-arm fallback) AND a paid channel *evidenced* — at least one measured cell in either channel (paid or free). NARROWER than the roster: the roster also names live slots and collection-only listings with no committed measurement, so 34 identities named is not 27 evidenced *capability measured* — the derived rank clears the confidence gate (K cells, CI width W, two qualifying peers); otherwise the model sits at its price-implied slot as a price prior *collection-only* — a row the benchmark may collect but never enable or route: the free overlay channel or a priced `-explabs` promo probe
+**Terms.** *canonical identity* — the weights slug (`model_version`), so the same weights served by several providers are ONE row and a provider prefix or `-free` marker is never a name *inference-valid* — in the packaged live pool AND triage pass (KEEP or EXCEPTION) AND capability rank measured AND coverage >= K measured default-arm cells (declared default arm, sole-arm fallback) AND a paid channel *evidenced* — at least one measured cell in either channel (paid or free). NARROWER than the roster: the roster also names live slots and collection-only listings with no committed measurement, so the named roster is strictly larger than the evidenced subset *capability measured* — the derived rank clears the confidence gate (K cells, CI width W, two qualifying peers); otherwise the model sits at its price-implied slot as a price prior *collection-only* — a row the benchmark may collect but never enable or route: the free overlay channel or a priced `-explabs` promo probe
 
 **Notes.** deepseek-v4-flash: VALID — inference-valid: live, triage pass, capability measured, coverage OK, paid (channel paid, providers deepseek, explabs, triage KEEP, capability measured, 219 cells, 201/500 verified challenges)
 deepseek-v4-pro: VALID — inference-valid: live, triage pass, capability measured, coverage OK, paid (channel paid, providers deepseek, explabs, triage KEEP, capability measured, 201 cells, 201/500 verified challenges)
@@ -896,7 +925,7 @@ step-3.7-flash: invalid — collection-only free channel — never enabled or ro
 
 **Limits.** The criteria are order-independent only in the panel; the written reason reports the FIRST one a row fails, so a model that fails several shows only the first. 'Evidenced' has ONE definition here: at least one measured cell in either channel. So the 35-identity roster holds 28 evidenced identities, and the two counts differ on purpose — the roster also names live slots and collection-only listings with no committed measurement. The coverage cell count is the measured cells for the DECLARED default arm, falling back to a sole cached arm (the definition the universe's evidenced count reads). model_grid.png counts ONLY the strict declared arm, so its cell count can be smaller — this is why glm-5.2 shows 84 here and 21 there, and both labels say which definition they use. Free-channel coverage counts a handful of challenges and is not comparable with the paid corpus's; the two channels were collected under different campaigns. A free-only (collection-only) identity is never triaged or capability-ranked, so its triage and capability cells read 'n/a' rather than 'no'; the free channel — not a failed criterion — is what puts it outside the inference pool. A live slot with no committed measurement is flagged inference-invalid here, but it is a COVERAGE GAP, not evidence that the model is dominated — collect it and the verdict can change. This panel is the per-kind exclusion breakdown, not a second cumulative funnel. model_relevance.png carries the funnel (named to evidenced to paid to valid) and the pass-rate-vs-coverage plane; here panel B keeps each exclusion KIND distinct.
 
-<!-- n: evidenced=27, free=14, invalid=30, models=34, paid=20, valid=4 --><!-- generated-by: benchmark.routing.figures.model_validity -->
+<!-- n: evidenced=28, free=15, invalid=31, models=35, paid=20, valid=4 --><!-- generated-by: benchmark.routing.figures.model_validity -->
 ### Which models clear the evidence bar — and why the rest fall short {#fig-model-relevance}
 
 ![Which models clear the evidence bar — and why the rest fall short](assets/figures/routing/model_relevance.png)
@@ -949,7 +978,7 @@ step-3.7-flash: free, status free-only — 60.0% on n=20, $0.0000/task; 20 cells
 
 **Limits.** The x axis counts measured cells, not comparable task sets: models were not run on identical tasks, so two points at the same height are not a paired comparison. Free-channel points were collected under a different campaign from the paid corpus's, so their coverage is not comparable cell-for-cell and their intervals are wide from thin coverage, not from measured weakness. A named identity with no measured cell cannot be placed on panel A at all; panel B's first milestone accounts for it as the drop from named to evidenced. Panel B's paid-channel milestone is the count of named identities with a paid channel (20); it is NOT the paid subset of the 28 evidenced identities, which is smaller (13). The milestones are separate filters, not a nested chain.
 
-<!-- n: evidenced=27, free=14, named=34, paid=20, valid=4 --><!-- generated-by: benchmark.routing.figures.model_relevance -->
+<!-- n: evidenced=28, free=15, named=35, paid=20, valid=4 --><!-- generated-by: benchmark.routing.figures.model_relevance -->
 ### Every rung: what it costs, what it weighs, what it delivers {#fig-model-grid}
 
 ![Every rung: what it costs, what it weighs, what it delivers](assets/figures/routing/model_grid.png)
@@ -1097,7 +1126,7 @@ step-3.7-flash: 20/500 challenges, 20 measured cells, free, collection-only free
 
 **Limits.** Paid and free corpora were collected under different campaigns, so a free row's coverage is not comparable cell-for-cell with a paid row's. A row with no committed cell is drawn as an empty band and is not evidence that the model is weak.
 
-<!-- n: challenges=500, free=14, models=34, valid=4 --><!-- generated-by: benchmark.routing.figures.universe -->
+<!-- n: challenges=500, free=15, models=35, valid=4 --><!-- generated-by: benchmark.routing.figures.universe -->
 ### What every free and paid model costs and delivers {#fig-universe-economics}
 
 ![What every free and paid model costs and delivers](assets/figures/routing/universe_economics.png)
@@ -1142,7 +1171,7 @@ step-3.7-flash: 60.0% on n=20, $0.0000/task, free, collection-only free channel 
 
 **Limits.** Free-channel rows are cheap by price and thin by coverage; a wide interval is a coverage gap, not a quality estimate. Mean cost is over measured cells only and is not the list price the strategy figures rank on.
 
-<!-- n: evidenced=27, free=14, valid=4 --><!-- generated-by: benchmark.routing.figures.universe -->
+<!-- n: evidenced=28, free=15, valid=4 --><!-- generated-by: benchmark.routing.figures.universe -->
 ### Outside the inference pool: what the other measured models deliver {#fig-invalid-models}
 
 ![Outside the inference pool: what the other measured models deliver](assets/figures/routing/invalid_models.png)
@@ -1183,4 +1212,4 @@ step-3.7-flash: collection-only free channel — never enabled or routed — 20/
 
 **Limits.** A live slot with no committed measurement is flagged invalid here but is a coverage gap, not evidence of domination; collect it and the verdict can change. Free-channel rows were collected under a different campaign and their intervals are wide from thin coverage, not from measured weakness.
 
-<!-- n: free=14, invalid_evidenced=23 --><!-- generated-by: benchmark.routing.figures.universe -->
+<!-- n: free=15, invalid_evidenced=24 --><!-- generated-by: benchmark.routing.figures.universe -->

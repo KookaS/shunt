@@ -1,0 +1,1729 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1120">
+  <title>Shunt Strategy Explorer — 6-Axis Pareto &amp; Constrained Utopia-Distance</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263248;
+      --ink: #f8fafc;
+      --ink-2: #cbd5e1;
+      --muted: #94a3b8;
+      --blue: #3b82f6;
+      --blue-soft: rgba(59, 130, 246, 0.16);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.16);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --rose: #f43f5e;
+      --rose-soft: rgba(244, 63, 94, 0.16);
+      --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --radius: 10px;
+      --chart-max-scale: 1.5;
+    }
+    html[data-theme="light"] {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #cbd5e1;
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #64748b;
+      --blue: #1d4ed8;
+      --blue-soft: #dbeafe;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --rose: #be123c;
+      --rose-soft: #ffe4e6;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { color-scheme: dark; scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
+    html[data-theme="light"] { color-scheme: light; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+    a { color: var(--blue); text-underline-offset: 2px; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    code { font: 0.85em var(--mono); background: var(--surface-2); padding: 0.12rem 0.35rem; border-radius: 5px; border: 1px solid var(--border); overflow-wrap: anywhere; }
+    pre { margin: 0.5rem 0 0; padding: 0.85rem 1rem; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); overflow-x: auto; font: 0.82rem/1.5 var(--mono); color: var(--ink); max-width: 100%; }
+    pre code { background: none; border: 0; padding: 0; overflow-wrap: normal; }
+    .skip { position: absolute; left: -9999px; top: 0.5rem; padding: 0.5rem 0.85rem; background: var(--blue); color: #ffffff; border-radius: 8px; z-index: 100; }
+    .skip:focus { left: 0.75rem; }
+
+    /* Chrome-style Collapsible Hover-Rail App-Shell (60px collapsed -> 260px overlay on hover/focus) */
+    .app { min-height: 100vh; padding-left: 60px; transition: padding-left 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+    html.rail-pinned .app { padding-left: 260px; }
+    .sidebar {
+      position: fixed; left: 0; top: 0; bottom: 0; z-index: 50;
+      width: 60px; overflow-y: auto;
+      background: var(--surface); border-right: 1px solid var(--border);
+      padding: 0.75rem 0.5rem; display: flex; flex-direction: column; gap: 0.75rem;
+      transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms ease;
+    }
+    .sidebar:hover, .sidebar:has(:focus-visible), html.rail-pinned .sidebar {
+      width: 260px;
+      box-shadow: 12px 0 32px rgba(2, 6, 23, 0.48);
+    }
+    html.rail-pinned .sidebar { box-shadow: none; }
+    .brand { display: flex; align-items: center; gap: 0.65rem; padding: 0.25rem 0.25rem 0.75rem; border-bottom: 1px solid var(--border); min-height: 44px; }
+    .brand-mark { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 8px; background: var(--blue); color: #ffffff; display: grid; place-items: center; font: 800 0.95rem var(--mono); }
+    .brand-text { display: none; white-space: nowrap; }
+    .sidebar:hover .brand-text, .sidebar:has(:focus-visible) .brand-text, html.rail-pinned .brand-text { display: block; }
+    .brand strong { display: block; font-size: 0.92rem; letter-spacing: -0.01em; }
+    .brand small { display: block; font-size: 0.72rem; color: var(--muted); margin-top: 0.1rem; }
+    .nav-group { display: grid; gap: 0.3rem; }
+    .nav-btn {
+      position: relative; display: flex; align-items: center; gap: 0.7rem;
+      min-height: 44px; width: 100%; padding: 0.45rem 0.62rem; border-radius: 8px;
+      border: 1px solid transparent; background: transparent; color: var(--ink-2);
+      font: 500 0.85rem var(--font); text-align: left; cursor: pointer;
+      text-decoration: none;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+    .nav-btn:hover { background: var(--surface-2); color: var(--ink); }
+    .nav-btn[aria-current="page"] { background: var(--blue-soft); border-color: var(--blue); color: var(--ink); font-weight: 600; }
+    .nav-ico { position: relative; width: 22px; height: 22px; flex: 0 0 22px; display: grid; place-items: center; }
+    .nav-lbl { display: none; flex: 1; }
+    .sidebar:hover .nav-lbl, .sidebar:has(:focus-visible) .nav-lbl, html.rail-pinned .nav-lbl { display: inline; }
+    .dot { position: absolute; right: -2px; top: -2px; width: 7px; height: 7px; border-radius: 99px; border: 1.5px solid var(--surface); }
+    .dot-g { background: var(--green); } .dot-b { background: var(--blue); } .dot-a { background: var(--amber); } .dot-r { background: var(--rose); }
+    .side-foot { margin-top: auto; padding-top: 0.7rem; border-top: 1px solid var(--border); display: grid; gap: 0.35rem; }
+    .foot-meta { display: none; font-size: 0.74rem; color: var(--muted); padding: 0 0.35rem; margin-bottom: 0.25rem; }
+    .sidebar:hover .foot-meta, .sidebar:has(:focus-visible) .foot-meta, html.rail-pinned .foot-meta { display: block; }
+    .rail-act {
+      display: flex; align-items: center; gap: 0.7rem;
+      min-height: 44px; width: 100%; padding: 0.4rem 0.65rem; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--ink);
+      font: 600 0.8rem var(--font); cursor: pointer; text-decoration: none;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .rail-act:hover, .rail-act[aria-pressed="true"] { border-color: var(--blue); background: var(--blue-soft); }
+
+    /* Workspace & Bento Panels */
+    .workspace { min-width: 0; display: flex; flex-direction: column; width: 100%; }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 0.65rem 1.4rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;
+    }
+    .topbar h1 { margin: 0; font-size: 1.08rem; font-weight: 700; letter-spacing: -0.015em; }
+    .topbar-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .btn {
+      min-height: 44px; padding: 0.45rem 0.85rem; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--ink);
+      font: 600 0.82rem var(--font); cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .btn:hover, .btn[aria-pressed="true"] { border-color: var(--blue); background: var(--blue-soft); }
+    .main { padding: 1.25rem 1.5rem 3.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; max-width: 1460px; width: 100%; margin: 0 auto; }
+    .view-sec { min-width: 0; }
+    .bento-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.85rem; }
+    .kpi-tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.95rem 1.05rem; display: grid; gap: 0.35rem; }
+    .kpi-head { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 0.78rem; font-weight: 600; }
+    .kpi-val { font: 700 1.38rem/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 0.78rem; color: var(--muted); }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.2rem; min-width: 0; }
+    .panel h2 { margin: 0 0 0.45rem; font-size: 1.15rem; letter-spacing: -0.015em; }
+    .panel h3 { margin: 0 0 0.4rem; font-size: 0.96rem; }
+    .panel p { margin: 0 0 0.7rem; color: var(--ink-2); font-size: 0.9rem; max-width: 82ch; }
+    .bento-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.95rem; }
+    figure.chart-card { margin: 0.8rem 0 0; }
+    .chart-stage {
+      background: #ffffff; border-radius: 8px; padding: 0.65rem; border: 1px solid var(--border);
+      overflow-x: auto; max-width: min(100%, calc(var(--chart-width, 760px) * var(--chart-max-scale)));
+      margin-inline: auto;
+    }
+    .chart-stage > svg { display: block; width: 100%; min-width: var(--chart-width, 640px); height: auto; }
+    figcaption { margin-top: 0.55rem; font-size: 0.82rem; color: var(--muted); max-width: 84ch; }
+    figcaption strong { color: var(--ink); }
+
+    @media screen {
+      html[data-js="on"] .view-sec[data-view-hidden="true"] { display: none; }
+      html:not([data-js="on"]) .instrument-box,
+      html:not([data-js="on"]) .tools,
+      html:not([data-js="on"]) #rail-pin,
+      html:not([data-js="on"]) #theme-toggle { display: none; }
+    }
+
+    /* Interactive Utopia Weight Explorer */
+    .instrument-box { margin-top: 1rem; padding: 1rem 1.1rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.5rem 0 0.8rem; }
+    .sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.8rem; margin: 0.75rem 0; }
+    .sl label { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.2rem; }
+    .sl input { width: 100%; accent-color: var(--blue); min-height: 44px; }
+    .live-output { font: 600 0.84rem var(--mono); color: var(--green); margin: 0.45rem 0 0.45rem; display: block; }
+    .u-legend { display: flex; flex-wrap: wrap; gap: 0.85rem; margin: 0.35rem 0 0.55rem; font-size: 0.76rem; color: var(--ink-2); }
+    .u-leg-item { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .u-sw { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+    .u-row { display: grid; grid-template-columns: 235px minmax(0, 1fr) 72px; gap: 0.75rem; align-items: center; font-size: 0.82rem; padding: 0.22rem 0; }
+    .u-track { height: 14px; background: var(--bg); border-radius: 4px; display: flex; overflow: hidden; border: 1px solid var(--border); }
+    /* Unified palette matching Figure 3 SVG decomposition */
+    .seg-q { background: #a82d39; } .seg-c { background: #2b59c3; } .seg-l { background: #d97706; } .seg-t { background: #0f766e; }
+    .u-score { text-align: right; font: 600 0.8rem var(--mono); font-variant-numeric: tabular-nums; }
+
+    /* Filterable Tables, Chips, Glossary & Notices */
+    .tools { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; margin: 0.6rem 0; }
+    .tools label { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+    .tools input, .tools select { min-height: 44px; padding: 0.45rem 0.7rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); font: 0.84rem var(--font); }
+    .tools .cnt { margin-left: auto; font: 0.78rem var(--mono); color: var(--muted); }
+    .tbl-wrap { overflow-x: auto; margin-top: 0.75rem; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    caption { text-align: left; padding: 0.7rem 0.8rem; font-weight: 700; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+    caption span { display: block; font-weight: 400; font-size: 0.76rem; color: var(--muted); margin-top: 0.2rem; }
+    th, td { padding: 0.5rem 0.55rem; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-2); color: var(--muted); font-size: 0.71rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    tr[hidden] { display: none; }
+    .sub-meta { color: var(--muted); font-size: 0.74rem; }
+    .chip { display: inline-flex; align-items: center; padding: 0.14rem 0.46rem; border-radius: 99px; font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
+    .chip-good { color: var(--green); background: var(--green-soft); }
+    .chip-bad { color: var(--rose); background: var(--rose-soft); }
+    .chip-warn { color: var(--amber); background: var(--amber-soft); }
+    .chip-accent { color: var(--blue); background: var(--blue-soft); }
+    .chip-muted { color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); }
+    .gloss-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 0.75rem; margin: 0.65rem 0 0; }
+    .term { background: none; border: 0; border-bottom: 1.5px dashed var(--blue); padding: 0; color: inherit; font: inherit; cursor: help; }
+    details.why { margin-top: 0.55rem; font-size: 0.84rem; color: var(--ink-2); }
+    details.why summary { cursor: pointer; font-weight: 650; color: var(--blue); }
+    .g-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem 0.9rem; min-width: 0; max-width: 100%; }
+    .g-card dt { font-weight: 700; font-size: 0.86rem; }
+    .g-card dd { margin: 0.3rem 0 0; font-size: 0.81rem; color: var(--ink-2); }
+    .notice { padding: 0.95rem 1.1rem; border: 1px solid var(--amber); background: var(--amber-soft); border-radius: var(--radius); margin-top: 0.9rem; }
+    .notice h3 { color: var(--amber); margin: 0 0 0.35rem; }
+    .notice ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+    .notice li { margin: 0.25rem 0; font-size: 0.85rem; color: var(--ink); }
+    footer { padding: 1.2rem 1.5rem 2.2rem; color: var(--muted); font-size: 0.8rem; border-top: 1px solid var(--border); max-width: 1460px; width: 100%; margin: 0 auto; }
+
+    @media (max-width: 980px) {
+      .app, html.rail-pinned .app { padding-left: 0; }
+      .topbar { position: static; }
+      #rail-pin { display: none; }
+      .sidebar, .sidebar:hover, .sidebar:has(:focus-visible), html.rail-pinned .sidebar {
+        position: static; width: 100%; height: auto; box-shadow: none;
+        border-right: 0; border-bottom: 1px solid var(--border);
+      }
+      .brand-text, .foot-meta { display: block; }
+      .nav-lbl { display: inline; }
+      .nav-group { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+      .bento-kpis, .bento-2 { grid-template-columns: 1fr; }
+      .u-row { grid-template-columns: 145px minmax(0, 1fr) 62px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .app, .sidebar, .brand-text, .nav-lbl, .foot-meta { transition: none !important; }
+    }
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      :root, html[data-theme="dark"], html[data-theme="light"] {
+        --bg: #ffffff; --surface: #ffffff; --surface-2: #f8fafc; --border: #cbd5e1;
+        --ink: #0f172a; --ink-2: #334155; --muted: #475569;
+        --blue: #1d4ed8; --blue-soft: #dbeafe; --green: #15803d; --green-soft: #dcfce7;
+        --amber: #b45309; --amber-soft: #fef3c7; --rose: #be123c; --rose-soft: #ffe4e6;
+      }
+      body { background: #ffffff; color: #0f172a; font-size: 9pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .skip, .sidebar, .topbar-actions, .tools, .instrument-box { display: none !important; }
+      .topbar { position: static; background: #ffffff; color: #0f172a; border-bottom: 1px solid #cbd5e1; padding: 0.4rem 0; }
+      .app, html.rail-pinned .app { padding-left: 0; }
+      .main { padding: 0.4rem 0; max-width: 100%; }
+      .bento-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+      .bento-2 { grid-template-columns: 1fr !important; }
+      .view-sec[data-view-hidden="true"] { display: block !important; }
+      .panel, .kpi-tile, .g-card { background: #ffffff; border-color: #cbd5e1; color: #0f172a; break-inside: avoid; }
+      .panel p, figcaption, .kpi-sub, .g-card dd { color: #334155; }
+      .notice { background: #fef3c7; border-color: #b45309; color: #0f172a; break-inside: avoid; }
+      .notice h3 { color: #b45309; }
+      .notice li { color: #0f172a; }
+      code, pre { background: #f8fafc; color: #0f172a; border-color: #cbd5e1; }
+      .tbl-wrap { overflow: visible; max-width: 100%; }
+      table { font-size: 6.5pt !important; table-layout: fixed; width: 100%; }
+      th, td { padding: 2px 3px !important; white-space: normal !important; overflow-wrap: anywhere; color: #0f172a; }
+      th, caption { background: #f8fafc; color: #0f172a; }
+      .chart-stage { max-width: 100% !important; overflow: visible; }
+      .chart-stage > svg { min-width: 0 !important; width: 100% !important; height: auto; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to strategy explorer content</a>
+  <div class="app">
+    <aside class="sidebar" aria-label="Explorer navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">S</div>
+        <div class="brand-text">
+          <strong>Shunt Explorer</strong>
+          <small>6-Axis Pareto · Utopia</small>
+        </div>
+      </div>
+      <nav class="nav-group" aria-label="Report views">
+        <button type="button" class="nav-btn" data-view="all" aria-current="page" title="All Views (Stacked)" aria-label="All Views (Stacked)">
+          <span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><title>All Views</title><desc>Four-tile grid icon</desc><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="dot dot-b"></span></span>
+          <span class="nav-lbl">All Views (Stacked)</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="decision" title="Decision Guide" aria-label="Decision Guide">
+          <span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><title>Decision Guide</title><desc>Check circle icon</desc><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span class="dot dot-g"></span></span>
+          <span class="nav-lbl">Decision Guide</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="pareto" title="Pareto & Utopia" aria-label="Pareto and Utopia">
+          <span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><title>Pareto and Utopia</title><desc>Bar chart icon</desc><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span class="dot dot-b"></span></span>
+          <span class="nav-lbl">Pareto &amp; Utopia</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="scanners" title="Headroom & Scanners" aria-label="Headroom and Scanners">
+          <span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><title>Headroom and Scanners</title><desc>Search and filter icon</desc><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span class="dot dot-a"></span></span>
+          <span class="nav-lbl">Headroom &amp; Scanners</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="taxonomy" title="15-Approach Taxonomy" aria-label="15-Approach Taxonomy">
+          <span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><title>Taxonomy</title><desc>Stacked layers icon</desc><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg><span class="dot dot-b"></span></span>
+          <span class="nav-lbl">15-Approach Taxonomy</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="glossary" title="Glossary & Limits" aria-label="Glossary and Limits">
+          <span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><title>Glossary</title><desc>Open book icon</desc><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span class="dot dot-a"></span></span>
+          <span class="nav-lbl">Glossary &amp; Limits</span>
+        </button>
+      </nav>
+      <div class="side-foot">
+        <div class="foot-meta"><strong>Corpus:</strong> 181 SWE-bench tasks<br><strong>Docs:</strong> <a href="https://kookas.github.io/shunt/choosing-a-strategy/" data-local-href="../../choosing-a-strategy/">Strategy Guide</a></div>
+        <button type="button" class="rail-act" id="rail-pin" aria-pressed="false" title="Pin sidebar open" aria-label="Pin sidebar open">
+          <span class="nav-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><title>Pin</title><desc>Pushpin icon</desc><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1h1V4H7v2h1a1 1 0 0 1 1 1z"/></svg></span>
+          <span class="nav-lbl" id="rail-pin-lbl">Pin Sidebar</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <h1>Shunt Strategy Explorer — 6-Axis Pareto &amp; Constrained Utopia-Distance</h1>
+        <div class="topbar-actions">
+          <a class="btn" href="https://kookas.github.io/shunt/choosing-a-strategy/" data-local-href="../../choosing-a-strategy/">Back to Shunt Docs</a>
+          <button type="button" class="btn" id="theme-toggle" aria-pressed="false">Light Mode</button>
+        </div>
+      </header>
+
+      <main class="main" id="main" data-report-role="report">
+        <section class="view-sec" data-view-id="decision" data-report-role="outcome" aria-label="Decision Guide">
+          <div class="bento-kpis">
+            <div class="kpi-tile">
+              <div class="kpi-head"><span>Quality-First #1 Overall</span><span class="chip chip-accent">Blocked</span></div>
+              <div class="kpi-val">Price-Cascade</div>
+              <div class="kpi-sub">Utopia 0.2791 · 97.24% @ $22.27 · mid-task retries break caching</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-head"><span>Shipped Cost-Efficient Default</span><span class="chip chip-good">Live</span></div>
+              <div class="kpi-val">Session-Cascade</div>
+              <div class="kpi-sub">Utopia 0.3661 · 97.24% @ $23.40 (−75.2% vs Frontier)</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-head"><span>Static Codebase Scanning</span><span class="chip chip-bad">Null</span></div>
+              <div class="kpi-val">0.600 AUROC</div>
+              <div class="kpi-sub">0/23 specs clear null (p95 = 0.636) on 500 tasks</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-head"><span>Always-Frontier Coverage</span><span class="chip chip-warn">Caveat</span></div>
+              <div class="kpi-val">n = 94 / 181</div>
+              <div class="kpi-sub">#3 overall at 95.03% imputed · #7 at 90.4% measured-only</div>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:1.1rem">
+            <h2>Which Shunt strategy should you configure?</h2>
+            <p>No single strategy sits on all six <button type="button" class="term" data-report-kind="term" data-report-id="term-ref-1" data-report-term="pareto-frontier" aria-describedby="glossary-pareto-frontier">Pareto frontiers</button> simultaneously. Use <button type="button" class="term" data-report-kind="term" data-report-id="term-ref-2" data-report-term="utopia-distance" aria-describedby="glossary-utopia-distance">Constrained Utopia-Distance</button> (<a href="#fig-3">Figure 3</a>, <a href="#tbl-1">Table 1</a>) to match your workload to one of Shunt's four configurable <code>router.strategy</code> modes, or drag the live weights in the <strong>Pareto &amp; Utopia</strong> view to inspect rank sensitivity.</p>
+            <details class="why" data-report-kind="derivation" data-report-id="deriv-1">
+              <summary>Show cache-aware savings calculation</summary>
+              <p>Shipped default <code>session_cascade</code> ($23.40) vs <code>always_frontier</code> ($94.37) = ($23.40 − $94.37) / $94.37 = −75.2% on the 181-task coverage-completed corpus (and ~24% cheaper on the 74-task fully-measured slice).</p>
+            </details>
+            <div class="bento-2">
+              <div class="g-card">
+                <h3>Default: Quality + Cost Balance (Shipped)</h3>
+                <p style="margin:0 0 0.4rem">Starts on the cheapest model and climbs effort then model rank at session boundaries when your repository's tests keep failing. Cache-safe by construction.</p>
+                <pre><code>router:
+  strategy: session_cascade
+  capture:
+    work_dir: /path/to/your/repo</code></pre>
+              </div>
+              <div class="g-card">
+                <h3>Regime Alternatives (Configurable Today)</h3>
+                <p style="margin:0 0 0.4rem"><code>always_frontier</code> for lowest round trips when latency dominates budget; <code>always_cheap</code> for strict budget ceilings; <code>knn_semantic_cascade</code> to opt into neighbourhood opening picks.</p>
+                <pre><code>router:
+  strategy: always_frontier      # latency-first (#1)
+  # strategy: always_cheap       # budget-tight (#1)
+  # strategy: knn_semantic_cascade</code></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view-sec" data-view-id="pareto" aria-label="Pareto and Utopia">
+          <div class="panel">
+            <h2>Six-Axis Pareto Frontiers &amp; Constrained Utopia-Distance</h2>
+            <p>Bare distance to 2D Pareto frontiers fails under quality-first priorities because <code>Always-Cheap</code> (75.14%, −22.1pp) sits at distance <code>0.00</code> on Cost, Output Tokens, and Cost p95. Constrained Utopia-Distance separates Quality (with a convex penalty below <code>Q_max − 3pp = 94.24%</code>), Log-Cost, Latency proxies, and Tail p95 cleanly.</p>
+
+            <div class="instrument-box" data-report-component="instrument" data-report-instrument-figure="fig-3" id="weight-instrument" aria-label="Interactive Constrained Utopia preference sliders">
+              <h3>Interactive Preference Explorer (Syncs with URL)</h3>
+              <p style="margin:0 0 0.45rem;font-size:0.84rem">Select a preset or drag the sliders below (auto-normalized to 100%) to re-rank all 11 committed non-oracle strategies in real time.</p>
+              <div class="preset-row">
+                <button type="button" class="btn" data-preset="55,25,12,8" aria-pressed="true">Quality-First (55/25/12/8)</button>
+                <button type="button" class="btn" data-preset="40,35,15,10" aria-pressed="false">Balanced (40/35/15/10)</button>
+                <button type="button" class="btn" data-preset="25,55,10,10" aria-pressed="false">Budget-Tight (25/55/10/10)</button>
+                <button type="button" class="btn" data-preset="40,15,35,10" aria-pressed="false">Latency-First (40/15/35/10)</button>
+              </div>
+              <div class="sliders">
+                <div class="sl"><label for="sl-q"><span>Quality (+floor)</span><span id="val-q">55%</span></label><input id="sl-q" type="range" min="5" max="85" value="55"></div>
+                <div class="sl"><label for="sl-c"><span>Log-Cost</span><span id="val-c">25%</span></label><input id="sl-c" type="range" min="5" max="85" value="25"></div>
+                <div class="sl"><label for="sl-l"><span>Latency Proxies</span><span id="val-l">12%</span></label><input id="sl-l" type="range" min="0" max="70" value="12"></div>
+                <div class="sl"><label for="sl-t"><span>Tail Risk (p95)</span><span id="val-t">8%</span></label><input id="sl-t" type="range" min="0" max="50" value="8"></div>
+              </div>
+              <output class="live-output" id="utopia-live-summary" data-report-instrument-value role="status" aria-live="polite">#1 Overall: Price-Cascade [blocked] (d=0.2791) · #1 Live: Always-Frontier* (d=0.3520)</output>
+              <div class="u-legend" aria-label="Utopia bar component legend">
+                <span class="u-leg-item"><span class="u-sw seg-q"></span>Quality (+floor)</span>
+                <span class="u-leg-item"><span class="u-sw seg-c"></span>Log-Cost</span>
+                <span class="u-leg-item"><span class="u-sw seg-l"></span>Latency proxies</span>
+                <span class="u-leg-item"><span class="u-sw seg-t"></span>Tail risk (p95)</span>
+              </div>
+              <div id="utopia-live-list"></div>
+            </div>
+
+            <figure class="chart-card" id="fig-1" data-report-numbered="figure" data-report-number="1">
+              <div class="chart-stage" style="--chart-width: 780px" tabindex="0" role="group" aria-labelledby="fig-1-title"><svg viewBox="0 0 720 515" role="img" aria-labelledby="fig-1-title fig-1-desc">
+<title id="fig-1-title">Figure 1: Six-dimension Pareto frontiers across Shunt strategies</title>
+<desc id="fig-1-desc">Small-multiples scatter plots of pass rate against cache-aware cost, provider calls, output tokens, p95 sessions, p95 cost, and cost CV, plus frontier membership matrix.</desc>
+<g font-size="9.2" fill="#172033">
+<circle cx="18.0" cy="13.0" r="4.2" fill="#009E73" stroke="#009E73" stroke-width="1.6"/><text x="27" y="16">Live (on frontier)</text>
+<circle cx="122.0" cy="13.0" r="4.2" fill="#ffffff" stroke="#475569" stroke-width="1.6"/><text x="131" y="16">Live (dom.)</text>
+<rect x="199.8" y="8.8" width="8.4" height="8.4" fill="#0072B2" stroke="#0072B2" stroke-width="1.6"/><text x="213" y="16">Blocked (PC / w/in)</text>
+<path d="M316.2 9.2L323.8 16.8M323.8 9.2L316.2 16.8" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/><text x="329" y="16">Control</text>
+<polygon points="384.0,7.8 385.4,11.1 389.0,11.4 386.2,13.7 387.1,17.2 384.0,15.3 380.9,17.2 381.8,13.7 379.0,11.4 382.6,11.1" fill="#ffffff" stroke="#8c5610" stroke-width="1.4"/><text x="393" y="16">Oracle Bound</text>
+<polygon points="476.0,8.4 480.6,13.0 476.0,17.6 471.4,13.0" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/><text x="485" y="16">Projected PC-Defer</text>
+<line x1="590" y1="13" x2="610" y2="13" stroke="#009E73" stroke-width="2"/><text x="615" y="16">Live frontier</text>
+</g>
+<rect x="44" y="42" width="186" height="126" fill="#fafbfd" stroke="#cbd5e1"/>
+<rect x="44" y="62.2" width="186" height="105.8" fill="#f1f5f9" fill-opacity="0.72"/>
+<line x1="44" y1="62.2" x2="230" y2="62.2" stroke="#94a3b8" stroke-dasharray="2 2" stroke-width="0.9"/>
+<line x1="44" y1="147.0" x2="230" y2="147.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="39" y="150.0" text-anchor="end" font-size="8.2" fill="#475569">70%</text>
+<line x1="44" y1="112.0" x2="230" y2="112.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="39" y="115.0" text-anchor="end" font-size="8.2" fill="#475569">80%</text>
+<line x1="44" y1="77.0" x2="230" y2="77.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="39" y="80.0" text-anchor="end" font-size="8.2" fill="#475569">90%</text>
+<line x1="44" y1="51.7" x2="230" y2="51.7" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="39" y="54.7" text-anchor="end" font-size="8" font-weight="700" fill="#172033">97%</text>
+<text x="44" y="36" font-size="9.8" font-weight="700" fill="#172033">A · Cost ($)</text>
+<line x1="55.9" y1="168" x2="55.9" y2="171" stroke="#64748b"/>
+<text x="55.9" y="180" text-anchor="middle" font-size="8" fill="#475569">$1.5</text>
+<line x1="130.2" y1="168" x2="130.2" y2="171" stroke="#64748b"/>
+<text x="130.2" y="180" text-anchor="middle" font-size="8" fill="#475569">$10</text>
+<line x1="220.5" y1="168" x2="220.5" y2="171" stroke="#64748b"/>
+<text x="220.5" y="180" text-anchor="middle" font-size="8" fill="#475569">$100</text>
+<polyline fill="none" stroke="#0072B2" stroke-width="1.3" stroke-dasharray="3 2" points="55.3,129.0 108.2,123.2 161.6,51.7"/>
+<polyline fill="none" stroke="#009E73" stroke-width="2.0" points="55.3,129.0 163.6,51.7"/>
+<polygon points="145.5,46.8 146.7,49.9 150.1,50.2 147.5,52.3 148.3,55.6 145.5,53.8 142.6,55.6 143.4,52.3 140.8,50.2 144.2,49.9" fill="#ffffff" stroke="#8c5610" stroke-width="1.4"/>
+<rect x="157.7" y="47.8" width="7.8" height="7.8" fill="#0072B2" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="163.0" y="47.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="160.2" y="47.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="160.2" y="47.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<path d="M104.7 119.7L111.8 126.7M111.8 119.7L104.7 126.7" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M58.9 125.5L65.9 132.5M65.9 125.5L58.9 132.5" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="116.8" y="156.1" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<polygon points="163.3,47.4 167.6,51.7 163.3,56.0 159.0,51.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="162.6,47.4 166.9,51.7 162.6,56.0 158.3,51.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="164.4,47.4 168.7,51.7 164.4,56.0 160.1,51.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<circle cx="163.6" cy="51.7" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<circle cx="169.0" cy="51.7" r="3.9" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+<circle cx="218.2" cy="59.4" r="3.9" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+<circle cx="55.3" cy="129.0" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<text x="156.6" y="45.7" text-anchor="end" font-size="7.8" font-weight="700" fill="#0072B2">Price-Casc</text>
+<text x="214.2" y="70.4" text-anchor="end" font-size="7.8" font-weight="600" fill="#475569">Frontier</text>
+<text x="57.3" y="142.0" font-size="7.6" font-weight="700" fill="#009E73">Cheap (d=0!)</text>
+<rect x="274" y="42" width="186" height="126" fill="#fafbfd" stroke="#cbd5e1"/>
+<rect x="274" y="62.2" width="186" height="105.8" fill="#f1f5f9" fill-opacity="0.72"/>
+<line x1="274" y1="62.2" x2="460" y2="62.2" stroke="#94a3b8" stroke-dasharray="2 2" stroke-width="0.9"/>
+<line x1="274" y1="147.0" x2="460" y2="147.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<line x1="274" y1="112.0" x2="460" y2="112.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<line x1="274" y1="77.0" x2="460" y2="77.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<line x1="274" y1="51.7" x2="460" y2="51.7" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="274" y="36" font-size="9.8" font-weight="700" fill="#172033">B · Calls/t</text>
+<line x1="286.8" y1="168" x2="286.8" y2="171" stroke="#64748b"/>
+<text x="286.8" y="180" text-anchor="middle" font-size="8" fill="#475569">31</text>
+<line x1="367.0" y1="168" x2="367.0" y2="171" stroke="#64748b"/>
+<text x="367.0" y="180" text-anchor="middle" font-size="8" fill="#475569">53</text>
+<line x1="447.2" y1="168" x2="447.2" y2="171" stroke="#64748b"/>
+<text x="447.2" y="180" text-anchor="middle" font-size="8" fill="#475569">75</text>
+<polyline fill="none" stroke="#0072B2" stroke-width="1.3" stroke-dasharray="3 2" points="286.8,160.0 296.3,59.4 370.7,51.7"/>
+<polyline fill="none" stroke="#009E73" stroke-width="2.0" points="296.3,59.4 434.0,51.7"/>
+<polygon points="311.4,46.8 312.7,49.9 316.1,50.2 313.5,52.3 314.3,55.6 311.4,53.8 308.6,55.6 309.4,52.3 306.8,50.2 310.2,49.9" fill="#ffffff" stroke="#8c5610" stroke-width="1.4"/>
+<rect x="373.9" y="47.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="366.8" y="47.8" width="7.8" height="7.8" fill="#0072B2" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="443.3" y="47.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="443.3" y="47.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<path d="M311.2 119.7L318.3 126.7M318.3 119.7L311.2 126.7" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M311.6 125.5L318.6 132.5M318.6 125.5L311.6 132.5" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="282.9" y="156.1" width="7.8" height="7.8" fill="#0072B2" stroke="#0072B2" stroke-width="1.6"/>
+<polygon points="365.3,47.4 369.6,51.7 365.3,56.0 361.0,51.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="362.9,47.4 367.2,51.7 362.9,56.0 358.6,51.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="370.0,47.4 374.3,51.7 370.0,56.0 365.7,51.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<circle cx="447.2" cy="51.7" r="3.9" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+<circle cx="434.0" cy="51.7" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<circle cx="296.3" cy="59.4" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<circle cx="315.1" cy="129.0" r="3.9" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+<rect x="504" y="42" width="186" height="126" fill="#fafbfd" stroke="#cbd5e1"/>
+<rect x="504" y="62.2" width="186" height="105.8" fill="#f1f5f9" fill-opacity="0.72"/>
+<line x1="504" y1="62.2" x2="690" y2="62.2" stroke="#94a3b8" stroke-dasharray="2 2" stroke-width="0.9"/>
+<line x1="504" y1="147.0" x2="690" y2="147.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<line x1="504" y1="112.0" x2="690" y2="112.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<line x1="504" y1="77.0" x2="690" y2="77.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<line x1="504" y1="51.7" x2="690" y2="51.7" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="504" y="36" font-size="9.8" font-weight="700" fill="#172033">C · OutTok (k)</text>
+<line x1="516.8" y1="168" x2="516.8" y2="171" stroke="#64748b"/>
+<text x="516.8" y="180" text-anchor="middle" font-size="8" fill="#475569">8.8</text>
+<line x1="597.0" y1="168" x2="597.0" y2="171" stroke="#64748b"/>
+<text x="597.0" y="180" text-anchor="middle" font-size="8" fill="#475569">17.0</text>
+<line x1="677.2" y1="168" x2="677.2" y2="171" stroke="#64748b"/>
+<text x="677.2" y="180" text-anchor="middle" font-size="8" fill="#475569">25.3</text>
+<polyline fill="none" stroke="#0072B2" stroke-width="1.3" stroke-dasharray="3 2" points="516.8,160.0 555.5,129.0 555.5,129.0 559.2,123.2 581.4,59.4 612.0,51.7"/>
+<polyline fill="none" stroke="#009E73" stroke-width="2.0" points="555.5,129.0 581.4,59.4 669.0,51.7"/>
+<polygon points="549.9,46.8 551.1,49.9 554.5,50.2 551.9,52.3 552.7,55.6 549.9,53.8 547.0,55.6 547.8,52.3 545.2,50.2 548.6,49.9" fill="#ffffff" stroke="#8c5610" stroke-width="1.4"/>
+<rect x="609.4" y="47.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="608.1" y="47.8" width="7.8" height="7.8" fill="#0072B2" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="673.3" y="47.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="673.3" y="47.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<path d="M555.6 119.7L562.7 126.7M562.7 119.7L555.6 126.7" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M552.0 125.5L559.0 132.5M559.0 125.5L552.0 132.5" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="512.9" y="156.1" width="7.8" height="7.8" fill="#0072B2" stroke="#0072B2" stroke-width="1.6"/>
+<polygon points="602.2,47.4 606.5,51.7 602.2,56.0 597.9,51.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="600.1,47.4 604.4,51.7 600.1,56.0 595.8,51.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="606.4,47.4 610.7,51.7 606.4,56.0 602.1,51.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<circle cx="677.2" cy="51.7" r="3.9" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+<circle cx="669.0" cy="51.7" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<circle cx="581.4" cy="59.4" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<circle cx="555.5" cy="129.0" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<rect x="44" y="210" width="186" height="126" fill="#fafbfd" stroke="#cbd5e1"/>
+<rect x="44" y="230.2" width="186" height="105.8" fill="#f1f5f9" fill-opacity="0.72"/>
+<line x1="44" y1="230.2" x2="230" y2="230.2" stroke="#94a3b8" stroke-dasharray="2 2" stroke-width="0.9"/>
+<line x1="44" y1="315.0" x2="230" y2="315.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="39" y="318.0" text-anchor="end" font-size="8.2" fill="#475569">70%</text>
+<line x1="44" y1="280.0" x2="230" y2="280.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="39" y="283.0" text-anchor="end" font-size="8.2" fill="#475569">80%</text>
+<line x1="44" y1="245.0" x2="230" y2="245.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="39" y="248.0" text-anchor="end" font-size="8.2" fill="#475569">90%</text>
+<line x1="44" y1="219.7" x2="230" y2="219.7" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="39" y="222.7" text-anchor="end" font-size="8" font-weight="700" fill="#172033">97%</text>
+<text x="44" y="204" font-size="9.8" font-weight="700" fill="#172033">D · Sess p95</text>
+<line x1="56.8" y1="336" x2="56.8" y2="339" stroke="#64748b"/>
+<text x="56.8" y="348" text-anchor="middle" font-size="8" fill="#475569">1</text>
+<line x1="137.0" y1="336" x2="137.0" y2="339" stroke="#64748b"/>
+<text x="137.0" y="348" text-anchor="middle" font-size="8" fill="#475569">4</text>
+<line x1="217.2" y1="336" x2="217.2" y2="339" stroke="#64748b"/>
+<text x="217.2" y="348" text-anchor="middle" font-size="8" fill="#475569">7</text>
+<polyline fill="none" stroke="#0072B2" stroke-width="1.3" stroke-dasharray="3 2" points="56.8,227.4 137.0,219.7 137.0,219.7"/>
+<polyline fill="none" stroke="#009E73" stroke-width="2.0" points="56.8,227.4 217.2,219.7 217.2,219.7"/>
+<polygon points="56.8,214.8 58.1,217.9 61.5,218.2 58.9,220.3 59.7,223.6 56.8,221.8 54.0,223.6 54.8,220.3 52.2,218.2 55.6,217.9" fill="#ffffff" stroke="#8c5610" stroke-width="1.4"/>
+<rect x="133.1" y="215.8" width="7.8" height="7.8" fill="#0072B2" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="133.1" y="215.8" width="7.8" height="7.8" fill="#0072B2" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="213.3" y="215.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="213.3" y="215.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<path d="M53.3 287.7L60.3 294.7M60.3 287.7L53.3 294.7" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M53.3 293.5L60.3 300.5M60.3 293.5L53.3 300.5" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="52.9" y="324.1" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<polygon points="137.0,215.4 141.3,219.7 137.0,224.0 132.7,219.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="137.0,215.4 141.3,219.7 137.0,224.0 132.7,219.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="137.0,215.4 141.3,219.7 137.0,224.0 132.7,219.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<circle cx="217.2" cy="219.7" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<circle cx="217.2" cy="219.7" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<circle cx="56.8" cy="227.4" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<circle cx="56.8" cy="297.0" r="3.9" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+<rect x="274" y="210" width="186" height="126" fill="#fafbfd" stroke="#cbd5e1"/>
+<rect x="274" y="230.2" width="186" height="105.8" fill="#f1f5f9" fill-opacity="0.72"/>
+<line x1="274" y1="230.2" x2="460" y2="230.2" stroke="#94a3b8" stroke-dasharray="2 2" stroke-width="0.9"/>
+<line x1="274" y1="315.0" x2="460" y2="315.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<line x1="274" y1="280.0" x2="460" y2="280.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<line x1="274" y1="245.0" x2="460" y2="245.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<line x1="274" y1="219.7" x2="460" y2="219.7" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="274" y="204" font-size="9.8" font-weight="700" fill="#172033">E · Cost p95</text>
+<line x1="286.8" y1="336" x2="286.8" y2="339" stroke="#64748b"/>
+<text x="286.8" y="348" text-anchor="middle" font-size="8" fill="#475569">0.0</text>
+<line x1="367.0" y1="336" x2="367.0" y2="339" stroke="#64748b"/>
+<text x="367.0" y="348" text-anchor="middle" font-size="8" fill="#475569">0.6</text>
+<line x1="447.2" y1="336" x2="447.2" y2="339" stroke="#64748b"/>
+<text x="447.2" y="348" text-anchor="middle" font-size="8" fill="#475569">1.1</text>
+<polyline fill="none" stroke="#0072B2" stroke-width="1.3" stroke-dasharray="3 2" points="286.8,297.0 303.5,291.2 389.7,219.7"/>
+<polyline fill="none" stroke="#009E73" stroke-width="2.0" points="286.8,297.0 427.0,227.4 447.0,219.7 447.0,219.7"/>
+<polygon points="343.9,214.8 345.1,217.9 348.5,218.2 345.9,220.3 346.7,223.6 343.9,221.8 341.0,223.6 341.8,220.3 339.2,218.2 342.6,217.9" fill="#ffffff" stroke="#8c5610" stroke-width="1.4"/>
+<rect x="386.4" y="215.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="385.8" y="215.8" width="7.8" height="7.8" fill="#0072B2" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="443.3" y="215.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="443.3" y="215.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<path d="M300.0 287.7L307.0 294.7M307.0 287.7L300.0 294.7" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M283.7 293.5L290.7 300.5M290.7 293.5L283.7 300.5" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="312.8" y="324.1" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<polygon points="390.3,215.4 394.6,219.7 390.3,224.0 386.0,219.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="390.3,215.4 394.6,219.7 390.3,224.0 386.0,219.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="390.3,215.4 394.6,219.7 390.3,224.0 386.0,219.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<circle cx="447.0" cy="219.7" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<circle cx="447.0" cy="219.7" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<circle cx="427.0" cy="227.4" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<circle cx="286.8" cy="297.0" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<rect x="504" y="210" width="186" height="126" fill="#fafbfd" stroke="#cbd5e1"/>
+<rect x="504" y="230.2" width="186" height="105.8" fill="#f1f5f9" fill-opacity="0.72"/>
+<line x1="504" y1="230.2" x2="690" y2="230.2" stroke="#94a3b8" stroke-dasharray="2 2" stroke-width="0.9"/>
+<line x1="504" y1="315.0" x2="690" y2="315.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<line x1="504" y1="280.0" x2="690" y2="280.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<line x1="504" y1="245.0" x2="690" y2="245.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<line x1="504" y1="219.7" x2="690" y2="219.7" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="504" y="204" font-size="9.8" font-weight="700" fill="#172033">F · Cost CV</text>
+<line x1="516.8" y1="336" x2="516.8" y2="339" stroke="#64748b"/>
+<text x="516.8" y="348" text-anchor="middle" font-size="8" fill="#475569">0.6</text>
+<line x1="580.8" y1="336" x2="580.8" y2="339" stroke="#64748b"/>
+<text x="580.8" y="348" text-anchor="middle" font-size="8" fill="#475569">1.7</text>
+<line x1="644.8" y1="336" x2="644.8" y2="339" stroke="#64748b"/>
+<text x="644.8" y="348" text-anchor="middle" font-size="8" fill="#475569">2.8</text>
+<polyline fill="none" stroke="#0072B2" stroke-width="1.3" stroke-dasharray="3 2" points="516.8,227.4 623.8,219.7"/>
+<polyline fill="none" stroke="#009E73" stroke-width="2.0" points="516.8,227.4 623.8,219.7"/>
+<polygon points="677.2,214.8 678.4,217.9 681.8,218.2 679.2,220.3 680.0,223.6 677.2,221.8 674.3,223.6 675.1,220.3 672.5,218.2 675.9,217.9" fill="#ffffff" stroke="#8c5610" stroke-width="1.4"/>
+<rect x="640.9" y="215.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="620.2" y="215.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="635.6" y="215.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="635.6" y="215.8" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<path d="M615.4 287.7L622.4 294.7M622.4 287.7L615.4 294.7" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M525.3 293.5L532.3 300.5M532.3 293.5L525.3 300.5" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="602.7" y="324.1" width="7.8" height="7.8" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<polygon points="637.1,215.4 641.4,219.7 637.1,224.0 632.8,219.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="636.7,215.4 641.0,219.7 636.7,224.0 632.4,219.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="644.8,215.4 649.0,219.7 644.8,224.0 640.5,219.7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<circle cx="641.2" cy="219.7" r="3.9" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+<circle cx="623.8" cy="219.7" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<circle cx="516.8" cy="227.4" r="3.9" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<circle cx="537.3" cy="297.0" r="3.9" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+<text x="16" y="382" font-size="10.2" font-weight="700" fill="#172033">G · Frontier Membership Matrix Across All 6 Dimensions (Live Configurable + Price-Cascade Comparator)</text>
+<text x="247.0" y="398" text-anchor="middle" font-size="8.6" font-weight="700" fill="#475569">Cost ($)</text>
+<text x="321.0" y="398" text-anchor="middle" font-size="8.6" font-weight="700" fill="#475569">Calls/t</text>
+<text x="395.0" y="398" text-anchor="middle" font-size="8.6" font-weight="700" fill="#475569">OutTok (k)</text>
+<text x="469.0" y="398" text-anchor="middle" font-size="8.6" font-weight="700" fill="#475569">Sess p95</text>
+<text x="543.0" y="398" text-anchor="middle" font-size="8.6" font-weight="700" fill="#475569">Cost p95</text>
+<text x="617.0" y="398" text-anchor="middle" font-size="8.6" font-weight="700" fill="#475569">Cost CV</text>
+<text x="680" y="398" text-anchor="middle" font-size="8.6" font-weight="700" fill="#475569">Score</text>
+<text x="202" y="419" text-anchor="end" font-size="9" font-weight="700" fill="#172033">Price-Cascade (blocked*)</text>
+<rect x="220" y="407" width="54" height="16" rx="3" fill="#0072B2" stroke="#0072B2" stroke-width="1.2"/>
+<text x="247.0" y="418.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="294" y="407" width="54" height="16" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="321.0" y="418.5" text-anchor="middle" font-size="9" font-weight="700" fill="#94a3b8">—</text>
+<rect x="368" y="407" width="54" height="16" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="395.0" y="418.5" text-anchor="middle" font-size="9" font-weight="700" fill="#94a3b8">—</text>
+<rect x="442" y="407" width="54" height="16" rx="3" fill="#0072B2" stroke="#0072B2" stroke-width="1.2"/>
+<text x="469.0" y="418.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="516" y="407" width="54" height="16" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="543.0" y="418.5" text-anchor="middle" font-size="9" font-weight="700" fill="#94a3b8">—</text>
+<rect x="590" y="407" width="54" height="16" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="617.0" y="418.5" text-anchor="middle" font-size="9" font-weight="700" fill="#94a3b8">—</text>
+<text x="680" y="419" text-anchor="middle" font-size="9.5" font-weight="700" fill="#172033">2/6</text>
+<text x="202" y="440" text-anchor="end" font-size="9" font-weight="600" fill="#172033">Always-Frontier (live)</text>
+<rect x="220" y="428" width="54" height="16" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="247.0" y="439.5" text-anchor="middle" font-size="9" font-weight="700" fill="#94a3b8">—</text>
+<rect x="294" y="428" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="321.0" y="439.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="368" y="428" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="395.0" y="439.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="442" y="428" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="469.0" y="439.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="516" y="428" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="543.0" y="439.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="590" y="428" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="617.0" y="439.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<text x="680" y="440" text-anchor="middle" font-size="9.5" font-weight="700" fill="#172033">5/6</text>
+<text x="202" y="461" text-anchor="end" font-size="9" font-weight="600" fill="#172033">kNN-semantic-cascade (live)</text>
+<rect x="220" y="449" width="54" height="16" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="247.0" y="460.5" text-anchor="middle" font-size="9" font-weight="700" fill="#94a3b8">—</text>
+<rect x="294" y="449" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="321.0" y="460.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="368" y="449" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="395.0" y="460.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="442" y="449" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="469.0" y="460.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="516" y="449" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="543.0" y="460.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="590" y="449" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="617.0" y="460.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<text x="680" y="461" text-anchor="middle" font-size="9.5" font-weight="700" fill="#172033">5/6</text>
+<text x="202" y="482" text-anchor="end" font-size="9" font-weight="600" fill="#172033">Session-Cascade (live)</text>
+<rect x="220" y="470" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="247.0" y="481.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="294" y="470" width="54" height="16" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="321.0" y="481.5" text-anchor="middle" font-size="9" font-weight="700" fill="#94a3b8">—</text>
+<rect x="368" y="470" width="54" height="16" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="395.0" y="481.5" text-anchor="middle" font-size="9" font-weight="700" fill="#94a3b8">—</text>
+<rect x="442" y="470" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="469.0" y="481.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="516" y="470" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="543.0" y="481.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="590" y="470" width="54" height="16" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="617.0" y="481.5" text-anchor="middle" font-size="9" font-weight="700" fill="#94a3b8">—</text>
+<text x="680" y="482" text-anchor="middle" font-size="9.5" font-weight="700" fill="#172033">3/6</text>
+<text x="202" y="503" text-anchor="end" font-size="9" font-weight="600" fill="#172033">Always-Cheap (live)</text>
+<rect x="220" y="491" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="247.0" y="502.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="294" y="491" width="54" height="16" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="321.0" y="502.5" text-anchor="middle" font-size="9" font-weight="700" fill="#94a3b8">—</text>
+<rect x="368" y="491" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="395.0" y="502.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="442" y="491" width="54" height="16" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="469.0" y="502.5" text-anchor="middle" font-size="9" font-weight="700" fill="#94a3b8">—</text>
+<rect x="516" y="491" width="54" height="16" rx="3" fill="#009E73" stroke="#009E73" stroke-width="1.2"/>
+<text x="543.0" y="502.5" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ON</text>
+<rect x="590" y="491" width="54" height="16" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="617.0" y="502.5" text-anchor="middle" font-size="9" font-weight="700" fill="#94a3b8">—</text>
+<text x="680" y="503" text-anchor="middle" font-size="9.5" font-weight="700" fill="#172033">3/6</text>
+</svg></div>
+              <figcaption><strong>Figure 1.</strong> Six minimized operational axes plotted against pass rate (181 SWE-bench tasks), adding <code>cost_p95</code> to Shunt's original five dimensions alongside the live frontier membership matrix. <em>*In Panel G, <code>Price-Cascade (blocked*)</code> is evaluated against the all-strategy empirical frontier (2/6) as a comparator alongside the four live rows; purple diamonds mark simulated binormal deferral projections (AUROC 0.60 / 0.76 / 0.84 at f=15%).</em></figcaption>
+            </figure>
+
+            <figure class="chart-card" id="fig-2" data-report-numbered="figure" data-report-number="2">
+              <div class="chart-stage" style="--chart-width: 760px" tabindex="0" role="group" aria-labelledby="fig-2-title"><svg viewBox="0 0 700 296" role="img" aria-labelledby="fig-2-title fig-2-desc">
+<title id="fig-2-title">Figure 2: Cost versus pass rate across Shunt routing strategies</title>
+<desc id="fig-2-desc">Full log-cost versus pass-rate plane and zoomed near-frontier cluster from 94.2% to 98.2%.</desc>
+<text x="48" y="18" font-size="10.2" font-weight="700" fill="#172033">A · Full Cost-Quality Plane (Zero-ML Mixture Line)</text>
+<rect x="48" y="30" width="286" height="222" fill="#fafbfd" stroke="#cbd5e1"/>
+<line x1="48" y1="245.8" x2="334" y2="245.8" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="42" y="248.8" text-anchor="end" font-size="8.5" fill="#475569">65%</text>
+<line x1="48" y1="184.2" x2="334" y2="184.2" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="42" y="187.2" text-anchor="end" font-size="8.5" fill="#475569">75%</text>
+<line x1="48" y1="122.5" x2="334" y2="122.5" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="42" y="125.5" text-anchor="end" font-size="8.5" fill="#475569">85%</text>
+<line x1="48" y1="60.8" x2="334" y2="60.8" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="42" y="63.8" text-anchor="end" font-size="8.5" fill="#475569">95%</text>
+<line x1="48" y1="30.0" x2="334" y2="30.0" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="42" y="33.0" text-anchor="end" font-size="8.5" fill="#475569">100%</text>
+<line x1="48.0" y1="30" x2="48.0" y2="252" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="48.0" y="265" text-anchor="middle" font-size="8.5" fill="#475569">$1</text>
+<line x1="111.6" y1="30" x2="111.6" y2="252" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="111.6" y="265" text-anchor="middle" font-size="8.5" fill="#475569">$3</text>
+<line x1="181.3" y1="30" x2="181.3" y2="252" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="181.3" y="265" text-anchor="middle" font-size="8.5" fill="#475569">$10</text>
+<line x1="244.8" y1="30" x2="244.8" y2="252" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="244.8" y="265" text-anchor="middle" font-size="8.5" fill="#475569">$30</text>
+<line x1="314.5" y1="30" x2="314.5" y2="252" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="314.5" y="265" text-anchor="middle" font-size="8.5" fill="#475569">$100</text>
+<rect x="196.4" y="41.1" width="120.9" height="24.7" fill="#fef3c7" fill-opacity="0.45" stroke="#d97706" stroke-dasharray="3 2"/>
+<polyline fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3" points="70.6,183.3 145.0,178.2 176.6,173.1 196.8,168.0 211.8,162.9 223.7,157.8 233.6,152.6 242.0,147.5 249.4,142.4 255.9,137.3 261.8,132.2 267.1,127.1 272.0,122.0 276.5,116.9 280.6,111.8 284.5,106.6 288.2,101.5 291.6,96.4 294.8,91.3 297.9,86.2 300.8,81.1 303.6,76.0 306.2,70.9 308.7,65.8 311.2,60.6"/>
+<text x="215.3" y="162.6" font-size="8" fill="#64748b">Zero-ML coin-flip mixture</text>
+<polyline fill="none" stroke="#009E73" stroke-width="2" points="70.6,183.3 230.5,47.0"/>
+<polygon points="203.8,42.0 205.0,45.2 208.5,45.5 205.8,47.7 206.7,51.1 203.8,49.2 200.8,51.1 201.7,47.7 199.0,45.5 202.5,45.2" fill="#ffffff" stroke="#8c5610" stroke-width="1.4"/>
+<rect x="223.6" y="43.0" width="8.0" height="8.0" fill="#0072B2" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="231.4" y="43.0" width="8.0" height="8.0" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<circle cx="230.5" cy="47.0" r="4.0" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<rect x="227.2" y="43.0" width="8.0" height="8.0" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="227.2" y="43.0" width="8.0" height="8.0" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<circle cx="238.5" cy="47.0" r="4.0" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+<circle cx="311.2" cy="60.6" r="4.0" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+<path d="M145.2 169.5L152.4 176.7M152.4 169.5L145.2 176.7" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="70.6" cy="183.3" r="4.0" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<path d="M77.5 179.7L84.7 186.9M84.7 179.7L77.5 186.9" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<rect x="163.2" y="233.8" width="8.0" height="8.0" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<text x="76.6" y="195.3" font-size="8.2" font-weight="700" fill="#009E73">Always-Cheap ($1.48)</text>
+<text x="173.2" y="240.8" font-size="8" fill="#475569">kNN-sem-tier (66.3%)</text>
+<text x="191.0" y="290" text-anchor="middle" font-size="9" font-weight="600" fill="#172033">Cache-Aware Spend (USD, log scale)</text>
+<text x="392" y="18" font-size="10.2" font-weight="700" fill="#172033">B · Zoomed Near-Frontier Cluster (94.2%–98.2%)</text>
+<rect x="392" y="30" width="294" height="222" fill="#fafbfd" stroke="#d97706" stroke-width="1.2"/>
+<line x1="392" y1="207.6" x2="686" y2="207.6" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="386" y="210.6" text-anchor="end" font-size="8.2" fill="#475569">95.0%</text>
+<line x1="392" y1="152.1" x2="686" y2="152.1" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="386" y="155.1" text-anchor="end" font-size="8.2" fill="#475569">96.0%</text>
+<line x1="392" y1="96.6" x2="686" y2="96.6" stroke="#e2e8f0" stroke-width="0.8"/>
+<line x1="392" y1="83.3" x2="686" y2="83.3" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="386" y="86.3" text-anchor="end" font-size="8.2" fill="#475569">97.2%</text>
+<line x1="392" y1="41.1" x2="686" y2="41.1" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="386" y="44.1" text-anchor="end" font-size="8.2" fill="#475569">98.0%</text>
+<line x1="411.7" y1="30" x2="411.7" y2="252" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="411.7" y="265" text-anchor="middle" font-size="8.5" fill="#475569">$15</text>
+<line x1="464.4" y1="30" x2="464.4" y2="252" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="464.4" y="265" text-anchor="middle" font-size="8.5" fill="#475569">$22</text>
+<line x1="507.1" y1="30" x2="507.1" y2="252" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="507.1" y="265" text-anchor="middle" font-size="8.5" fill="#475569">$30</text>
+<line x1="577.5" y1="30" x2="577.5" y2="252" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="577.5" y="265" text-anchor="middle" font-size="8.5" fill="#475569">$50</text>
+<line x1="665.8" y1="30" x2="665.8" y2="252" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="665.8" y="265" text-anchor="middle" font-size="8.5" fill="#475569">$95</text>
+<polygon points="409.4,77.5 410.9,81.2 414.9,81.5 411.8,84.1 412.8,87.9 409.4,85.8 406.0,87.9 407.0,84.1 403.9,81.5 407.9,81.2" fill="#ffffff" stroke="#8c5610" stroke-width="1.4"/>
+<rect x="461.5" y="78.7" width="9.2" height="9.2" fill="#0072B2" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="480.0" y="78.7" width="9.2" height="9.2" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<circle cx="472.9" cy="83.3" r="4.6" fill="#009E73" stroke="#009E73" stroke-width="1.6"/>
+<rect x="470.1" y="78.7" width="9.2" height="9.2" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<rect x="470.1" y="78.7" width="9.2" height="9.2" fill="#ffffff" stroke="#0072B2" stroke-width="1.6"/>
+<circle cx="492.0" cy="83.3" r="4.6" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+<circle cx="664.9" cy="205.9" r="4.6" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+<polygon points="472.0,78.2 477.1,83.3 472.0,88.3 467.0,83.3" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="469.5,78.2 474.6,83.3 469.5,88.3 464.5,83.3" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<polygon points="475.9,78.2 481.0,83.3 475.9,88.3 470.9,83.3" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+<line x1="409.4" y1="83.3" x2="409.4" y2="95.9" stroke="#94a3b8" stroke-width="0.8"/>
+<text x="409.4" y="101.3" text-anchor="middle" font-size="8.2" font-weight="700" fill="#172033">Oracle $14.75</text>
+<line x1="466.1" y1="83.3" x2="460.5" y2="73.5" stroke="#94a3b8" stroke-width="0.8"/>
+<text x="458.1" y="69.3" text-anchor="end" font-size="8.2" font-weight="700" fill="#172033">Price-Casc $22.27</text>
+<line x1="472.9" y1="83.3" x2="474.3" y2="95.2" stroke="#94a3b8" stroke-width="0.8"/>
+<text x="474.9" y="100.3" text-anchor="start" font-size="8.2" font-weight="700" fill="#172033">Session-Casc $23.40</text>
+<line x1="484.6" y1="83.3" x2="490.2" y2="73.5" stroke="#94a3b8" stroke-width="0.8"/>
+<text x="492.6" y="69.3" text-anchor="start" font-size="8.2" font-weight="700" fill="#172033">kNN-w/in $25.47</text>
+<line x1="492.0" y1="83.3" x2="497.6" y2="104.3" stroke="#94a3b8" stroke-width="0.8"/>
+<text x="500.0" y="113.3" text-anchor="start" font-size="8.2" font-weight="700" fill="#172033">kNN-casc $26.88</text>
+<line x1="664.9" y1="205.9" x2="660.7" y2="197.5" stroke="#94a3b8" stroke-width="0.8"/>
+<text x="658.9" y="193.9" text-anchor="end" font-size="8.2" font-weight="700" fill="#172033">Always-Frontier $94.37 (95.0%)</text>
+<text x="680" y="244" text-anchor="end" font-size="8" fill="#7c3aed">Purple diamonds = 3 Projected PC-Defer ($22.83–$23.92 @ 97.2%, f=15%)</text>
+<text x="539.0" y="290" text-anchor="middle" font-size="9" font-weight="600" fill="#172033">Cache-Aware Spend — Zoomed ($13–$110, log)</text>
+</svg></div>
+              <figcaption><strong>Figure 2.</strong> Cache-aware cost versus pass rate (log scale) with the zero-ML mixture line on the left and the zoomed 94.2%–98.2% near-frontier cluster on the right. Purple diamonds show simulated binormal deferral curves (AUROC 0.60 / 0.76 / 0.84 at f=15% turn-1 deferral) illustrating the narrow cost band above <code>Price-Cascade</code>.</figcaption>
+            </figure>
+
+            <figure class="chart-card" id="fig-3" data-report-numbered="figure" data-report-number="3">
+              <div class="chart-stage" style="--chart-width: 760px" tabindex="0" role="group" aria-labelledby="fig-3-title"><svg viewBox="0 0 700 344" role="img" aria-labelledby="fig-3-title fig-3-desc">
+<title id="fig-3-title">Figure 3: Constrained Utopia-Distance decomposition under Quality-First weights</title>
+<desc id="fig-3-desc">Stacked bar chart decomposing quality, log-cost, latency proxy, and tail risk shortfalls for all 11 committed non-oracle strategies alongside signed Naive-P rank.</desc>
+<defs><pattern id="u-hatch" width="5" height="5" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="5" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.45"/></pattern></defs>
+<rect x="176" y="8" width="11" height="11" rx="2" fill="#a82d39"/><text x="191" y="17" font-size="9.2" fill="#172033">Quality (55% + floor)</text>
+<rect x="304" y="8" width="11" height="11" rx="2" fill="#2b59c3"/><text x="319" y="17" font-size="9.2" fill="#172033">Log-Cost (25%)</text>
+<rect x="404" y="8" width="11" height="11" rx="2" fill="#d97706"/><text x="419" y="17" font-size="9.2" fill="#172033">Latency (12%)</text>
+<rect x="500" y="8" width="11" height="11" rx="2" fill="#0f766e"/><text x="515" y="17" font-size="9.2" fill="#172033">Tail p95 (8%)</text>
+<rect x="176" y="36" width="392" height="264" fill="#fafbfd" stroke="#dfe4ec"/>
+<text x="694" y="30" text-anchor="end" font-size="8.5" font-weight="700" fill="#475569">Total | Naive-P Rk</text>
+<line x1="176.0" y1="36" x2="176.0" y2="300" stroke="#e2e8f0" stroke-width="0.9"/>
+<text x="176.0" y="314" text-anchor="middle" font-size="8.8" fill="#475569">0.00</text>
+<line x1="274.0" y1="36" x2="274.0" y2="300" stroke="#e2e8f0" stroke-width="0.9"/>
+<text x="274.0" y="314" text-anchor="middle" font-size="8.8" fill="#475569">0.25</text>
+<line x1="372.0" y1="36" x2="372.0" y2="300" stroke="#e2e8f0" stroke-width="0.9"/>
+<text x="372.0" y="314" text-anchor="middle" font-size="8.8" fill="#475569">0.50</text>
+<line x1="470.0" y1="36" x2="470.0" y2="300" stroke="#e2e8f0" stroke-width="0.9"/>
+<text x="470.0" y="314" text-anchor="middle" font-size="8.8" fill="#475569">0.75</text>
+<line x1="568.0" y1="36" x2="568.0" y2="300" stroke="#e2e8f0" stroke-width="0.9"/>
+<text x="568.0" y="314" text-anchor="middle" font-size="8.8" fill="#475569">1.00</text>
+<text x="168" y="51.5" text-anchor="end" font-size="9.3" font-weight="700" fill="#172033">#1 Price-Cascade [B]</text>
+<rect x="176.0" y="40" width="64.0" height="16" fill="#2b59c3"/>
+<rect x="240.0" y="40" width="27.5" height="16" fill="#d97706"/>
+<rect x="267.5" y="40" width="18.0" height="16" fill="#0f766e"/>
+<text x="694" y="51.5" text-anchor="end" font-size="8.8" font-weight="700" fill="#172033">0.279 | Naive #1</text>
+<text x="168" y="75.5" text-anchor="end" font-size="9.3" font-weight="700" fill="#172033">#2 kNN-sem-casc (w/in) [B]</text>
+<rect x="176.0" y="64" width="67.1" height="16" fill="#2b59c3"/>
+<rect x="243.1" y="64" width="26.3" height="16" fill="#d97706"/>
+<rect x="269.4" y="64" width="17.9" height="16" fill="#0f766e"/>
+<text x="694" y="75.5" text-anchor="end" font-size="8.8" font-weight="700" fill="#172033">0.284 | Naive #2</text>
+<text x="168" y="99.5" text-anchor="end" font-size="9.3" font-weight="700" fill="#172033">#3 Always-Frontier [L]</text>
+<rect x="176.0" y="88" width="15.4" height="16" fill="#a82d39"/>
+<rect x="176.0" y="88" width="15.4" height="16" fill="url(#u-hatch)"/>
+<rect x="191.4" y="88" width="98.0" height="16" fill="#2b59c3"/>
+<rect x="289.4" y="88" width="10.9" height="16" fill="#d97706"/>
+<rect x="300.3" y="88" width="13.7" height="16" fill="#0f766e"/>
+<text x="694" y="99.5" text-anchor="end" font-size="8.8" font-weight="700" fill="#172033">0.352 | Naive #7</text>
+<text x="168" y="123.5" text-anchor="end" font-size="9.3" font-weight="700" fill="#172033">#4 Session-Cascade [L]</text>
+<rect x="176.0" y="112" width="65.1" height="16" fill="#2b59c3"/>
+<rect x="241.1" y="112" width="47.0" height="16" fill="#d97706"/>
+<rect x="288.2" y="112" width="31.3" height="16" fill="#0f766e"/>
+<text x="694" y="123.5" text-anchor="end" font-size="8.8" font-weight="700" fill="#172033">0.366 | Naive #4</text>
+<text x="168" y="147.5" text-anchor="end" font-size="9.3" font-weight="400" fill="#172033">#5 kNN-sem-cascade [L]</text>
+<rect x="176.0" y="136" width="68.4" height="16" fill="#2b59c3"/>
+<rect x="244.4" y="136" width="43.9" height="16" fill="#d97706"/>
+<rect x="288.3" y="136" width="31.3" height="16" fill="#0f766e"/>
+<text x="694" y="147.5" text-anchor="end" font-size="8.8" font-weight="400" fill="#172033">0.366 | Naive #3</text>
+<text x="168" y="171.5" text-anchor="end" font-size="9.3" font-weight="400" fill="#172033">#6 Diff-Band-cascade [B]</text>
+<rect x="176.0" y="160" width="65.4" height="16" fill="#2b59c3"/>
+<rect x="241.4" y="160" width="47.0" height="16" fill="#d97706"/>
+<rect x="288.5" y="160" width="31.4" height="16" fill="#0f766e"/>
+<text x="694" y="171.5" text-anchor="end" font-size="8.8" font-weight="400" fill="#172033">0.367 | Naive #5</text>
+<text x="168" y="195.5" text-anchor="end" font-size="9.3" font-weight="400" fill="#172033">#7 kNN-diff-cascade [B]</text>
+<rect x="176.0" y="184" width="65.4" height="16" fill="#2b59c3"/>
+<rect x="241.4" y="184" width="47.0" height="16" fill="#d97706"/>
+<rect x="288.5" y="184" width="31.4" height="16" fill="#0f766e"/>
+<text x="694" y="195.5" text-anchor="end" font-size="8.8" font-weight="400" fill="#172033">0.367 | Naive #6</text>
+<text x="168" y="219.5" text-anchor="end" font-size="9.3" font-weight="400" fill="#172033">#8 Always-Cheap [L]</text>
+<rect x="176.0" y="208" width="214.9" height="16" fill="#a82d39"/>
+<rect x="176.0" y="208" width="214.9" height="16" fill="url(#u-hatch)"/>
+<rect x="390.9" y="208" width="9.8" height="16" fill="#d97706"/>
+<text x="694" y="219.5" text-anchor="end" font-size="8.8" font-weight="400" fill="#172033">0.573 | Naive #9</text>
+<text x="168" y="243.5" text-anchor="end" font-size="9.3" font-weight="400" fill="#172033">#9 kNN-difficulty [C]</text>
+<rect x="176.0" y="232" width="214.9" height="16" fill="#a82d39"/>
+<rect x="176.0" y="232" width="214.9" height="16" fill="url(#u-hatch)"/>
+<rect x="390.9" y="232" width="4.3" height="16" fill="#2b59c3"/>
+<rect x="395.2" y="232" width="9.8" height="16" fill="#d97706"/>
+<text x="694" y="243.5" text-anchor="end" font-size="8.8" font-weight="400" fill="#172033">0.584 | Naive #10</text>
+<text x="168" y="267.5" text-anchor="end" font-size="9.3" font-weight="400" fill="#172033">#10 kNN-semantic [C]</text>
+<rect x="176.0" y="256" width="195.6" height="16" fill="#a82d39"/>
+<rect x="176.0" y="256" width="195.6" height="16" fill="url(#u-hatch)"/>
+<rect x="371.6" y="256" width="31.9" height="16" fill="#2b59c3"/>
+<rect x="403.5" y="256" width="10.3" height="16" fill="#d97706"/>
+<rect x="413.8" y="256" width="1.6" height="16" fill="#0f766e"/>
+<text x="694" y="267.5" text-anchor="end" font-size="8.8" font-weight="400" fill="#172033">0.611 | Naive #8</text>
+<text x="168" y="291.5" text-anchor="end" font-size="9.3" font-weight="400" fill="#172033">#11 kNN-sem-tier [B]</text>
+<rect x="176.0" y="280" width="323.4" height="16" fill="#a82d39"/>
+<rect x="176.0" y="280" width="323.4" height="16" fill="url(#u-hatch)"/>
+<rect x="499.4" y="280" width="39.4" height="16" fill="#2b59c3"/>
+<rect x="538.8" y="280" width="2.9" height="16" fill="#0f766e"/>
+<text x="694" y="291.5" text-anchor="end" font-size="8.8" font-weight="400" fill="#172033">0.933 | Naive #11</text>
+<text x="372.0" y="339" text-anchor="middle" font-size="9.5" font-weight="600" fill="#172033">Weighted Distance to Utopia z* (Shorter = Better; [L]=Live, [B]=Blocked, [C]=Control)</text>
+</svg></div>
+              <figcaption><strong>Figure 3.</strong> Constrained Utopia-Distance penalty decomposition under Quality-First weights (55/25/12/8), paired with each strategy's signed Naive-P rank.</figcaption>
+            </figure>
+
+            <figure class="chart-card" id="fig-4" data-report-numbered="figure" data-report-number="4">
+              <div class="chart-stage" style="--chart-width: 760px" tabindex="0" role="group" aria-labelledby="fig-4-title"><svg viewBox="0 0 680 316" role="img" aria-labelledby="fig-4-title fig-4-desc">
+<title id="fig-4-title">Figure 4: Four-regime rank stability bump chart</title>
+<desc id="fig-4-desc">Rank trajectories (ranks #1 to #11) for 7 representative strategies across Quality-First, Balanced, Budget-Tight, and Latency-First weight regimes.</desc>
+<line x1="148.0" y1="36" x2="148.0" y2="298" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="148.0" y="16" text-anchor="middle" font-size="9.5" font-weight="700" fill="#172033">Quality-First</text>
+<text x="148.0" y="28" text-anchor="middle" font-size="8.2" fill="#475569">(55/25/12/8)</text>
+<line x1="274.7" y1="36" x2="274.7" y2="298" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="274.7" y="16" text-anchor="middle" font-size="9.5" font-weight="700" fill="#172033">Balanced</text>
+<text x="274.7" y="28" text-anchor="middle" font-size="8.2" fill="#475569">(40/35/15/10)</text>
+<line x1="401.3" y1="36" x2="401.3" y2="298" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="401.3" y="16" text-anchor="middle" font-size="9.5" font-weight="700" fill="#172033">Budget-Tight</text>
+<text x="401.3" y="28" text-anchor="middle" font-size="8.2" fill="#475569">(25/55/10/10)</text>
+<line x1="528.0" y1="36" x2="528.0" y2="298" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="528.0" y="16" text-anchor="middle" font-size="9.5" font-weight="700" fill="#172033">Latency-First</text>
+<text x="528.0" y="28" text-anchor="middle" font-size="8.2" fill="#475569">(40/15/35/10)</text>
+<line x1="148" y1="42.0" x2="528" y2="42.0" stroke="#f1f5f9" stroke-width="0.9"/>
+<line x1="148" y1="67.0" x2="528" y2="67.0" stroke="#f1f5f9" stroke-width="0.9"/>
+<line x1="148" y1="92.0" x2="528" y2="92.0" stroke="#f1f5f9" stroke-width="0.9"/>
+<line x1="148" y1="117.0" x2="528" y2="117.0" stroke="#f1f5f9" stroke-width="0.9"/>
+<line x1="148" y1="142.0" x2="528" y2="142.0" stroke="#f1f5f9" stroke-width="0.9"/>
+<line x1="148" y1="167.0" x2="528" y2="167.0" stroke="#f1f5f9" stroke-width="0.9"/>
+<line x1="148" y1="192.0" x2="528" y2="192.0" stroke="#f1f5f9" stroke-width="0.9"/>
+<line x1="148" y1="217.0" x2="528" y2="217.0" stroke="#f1f5f9" stroke-width="0.9"/>
+<line x1="148" y1="242.0" x2="528" y2="242.0" stroke="#f1f5f9" stroke-width="0.9"/>
+<line x1="148" y1="267.0" x2="528" y2="267.0" stroke="#f1f5f9" stroke-width="0.9"/>
+<line x1="148" y1="292.0" x2="528" y2="292.0" stroke="#f1f5f9" stroke-width="0.9"/>
+<polyline fill="none" stroke="#0072B2" stroke-width="2.6" points="148.0,42.0 274.7,42.0 401.3,117.0 528.0,92.0"/>
+<circle cx="148.0" cy="42.0" r="8" fill="#0072B2"/>
+<text x="148.0" y="45.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">1</text>
+<circle cx="274.7" cy="42.0" r="8" fill="#0072B2"/>
+<text x="274.7" y="45.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">1</text>
+<circle cx="401.3" cy="117.0" r="8" fill="#0072B2"/>
+<text x="401.3" y="120.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">4</text>
+<circle cx="528.0" cy="92.0" r="8" fill="#0072B2"/>
+<text x="528.0" y="95.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">3</text>
+<text x="134" y="45.2" text-anchor="end" font-size="9" font-weight="700" fill="#0072B2">Price-Cascade</text>
+<text x="542" y="95.2" font-size="9" font-weight="700" fill="#0072B2">Price-Cascade</text>
+<polyline fill="none" stroke="#0f766e" stroke-width="2.0" stroke-dasharray="4 2" points="148.0,67.0 274.7,67.0 401.3,142.0 528.0,67.0"/>
+<circle cx="148.0" cy="67.0" r="8" fill="#0f766e"/>
+<text x="148.0" y="70.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">2</text>
+<circle cx="274.7" cy="67.0" r="8" fill="#0f766e"/>
+<text x="274.7" y="70.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">2</text>
+<circle cx="401.3" cy="142.0" r="8" fill="#0f766e"/>
+<text x="401.3" y="145.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">5</text>
+<circle cx="528.0" cy="67.0" r="8" fill="#0f766e"/>
+<text x="528.0" y="70.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">2</text>
+<text x="134" y="70.2" text-anchor="end" font-size="9" font-weight="700" fill="#0f766e">kNN-sem-casc (w/in)</text>
+<text x="542" y="70.2" font-size="9" font-weight="700" fill="#0f766e">kNN-sem-casc (w/in)</text>
+<polyline fill="none" stroke="#a82d39" stroke-width="2.4" points="148.0,92.0 274.7,142.0 401.3,292.0 528.0,42.0"/>
+<circle cx="148.0" cy="92.0" r="8" fill="#a82d39"/>
+<text x="148.0" y="95.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">3</text>
+<circle cx="274.7" cy="142.0" r="8" fill="#a82d39"/>
+<text x="274.7" y="145.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">5</text>
+<circle cx="401.3" cy="292.0" r="8" fill="#a82d39"/>
+<text x="401.3" y="295.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">11</text>
+<circle cx="528.0" cy="42.0" r="8" fill="#a82d39"/>
+<text x="528.0" y="45.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">1</text>
+<text x="134" y="95.2" text-anchor="end" font-size="9" font-weight="700" fill="#a82d39">Always-Frontier</text>
+<text x="542" y="45.2" font-size="9" font-weight="700" fill="#a82d39">Always-Frontier</text>
+<polyline fill="none" stroke="#009E73" stroke-width="2.4" points="148.0,117.0 274.7,167.0 401.3,167.0 528.0,217.0"/>
+<circle cx="148.0" cy="117.0" r="8" fill="#009E73"/>
+<text x="148.0" y="120.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">4</text>
+<circle cx="274.7" cy="167.0" r="8" fill="#009E73"/>
+<text x="274.7" y="170.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">6</text>
+<circle cx="401.3" cy="167.0" r="8" fill="#009E73"/>
+<text x="401.3" y="170.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">6</text>
+<circle cx="528.0" cy="217.0" r="8" fill="#009E73"/>
+<text x="528.0" y="220.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">8</text>
+<text x="134" y="120.2" text-anchor="end" font-size="9" font-weight="700" fill="#009E73">Session-Cascade</text>
+<text x="542" y="220.2" font-size="9" font-weight="700" fill="#009E73">Session-Cascade</text>
+<polyline fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="2 2" points="148.0,142.0 274.7,242.0 401.3,242.0 528.0,192.0"/>
+<circle cx="148.0" cy="142.0" r="8" fill="#7c3aed"/>
+<text x="148.0" y="145.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">5</text>
+<circle cx="274.7" cy="242.0" r="8" fill="#7c3aed"/>
+<text x="274.7" y="245.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">9</text>
+<circle cx="401.3" cy="242.0" r="8" fill="#7c3aed"/>
+<text x="401.3" y="245.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">9</text>
+<circle cx="528.0" cy="192.0" r="8" fill="#7c3aed"/>
+<text x="528.0" y="195.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">7</text>
+<text x="134" y="145.2" text-anchor="end" font-size="9" font-weight="700" fill="#7c3aed">kNN-sem-cascade</text>
+<text x="542" y="195.2" font-size="9" font-weight="700" fill="#7c3aed">kNN-sem-cascade</text>
+<polyline fill="none" stroke="#d97706" stroke-width="2.4" points="148.0,217.0 274.7,92.0 401.3,42.0 528.0,117.0"/>
+<circle cx="148.0" cy="217.0" r="8" fill="#d97706"/>
+<text x="148.0" y="220.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">8</text>
+<circle cx="274.7" cy="92.0" r="8" fill="#d97706"/>
+<text x="274.7" y="95.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">3</text>
+<circle cx="401.3" cy="42.0" r="8" fill="#d97706"/>
+<text x="401.3" y="45.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">1</text>
+<circle cx="528.0" cy="117.0" r="8" fill="#d97706"/>
+<text x="528.0" y="120.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">4</text>
+<text x="134" y="220.2" text-anchor="end" font-size="9" font-weight="700" fill="#d97706">Always-Cheap</text>
+<text x="542" y="120.2" font-size="9" font-weight="700" fill="#d97706">Always-Cheap</text>
+<polyline fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="3 2" points="148.0,267.0 274.7,267.0 401.3,92.0 528.0,167.0"/>
+<circle cx="148.0" cy="267.0" r="8" fill="#64748b"/>
+<text x="148.0" y="270.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">10</text>
+<circle cx="274.7" cy="267.0" r="8" fill="#64748b"/>
+<text x="274.7" y="270.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">10</text>
+<circle cx="401.3" cy="92.0" r="8" fill="#64748b"/>
+<text x="401.3" y="95.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">3</text>
+<circle cx="528.0" cy="167.0" r="8" fill="#64748b"/>
+<text x="528.0" y="170.2" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">6</text>
+<text x="134" y="270.2" text-anchor="end" font-size="9" font-weight="700" fill="#64748b">kNN-semantic</text>
+<text x="542" y="170.2" font-size="9" font-weight="700" fill="#64748b">kNN-semantic</text>
+</svg></div>
+              <figcaption><strong>Figure 4.</strong> Rank stability across four priority regimes (7 representative strategies shown out of 11 ranked; full regime ranks are in Table 1). <code>Price-Cascade</code> stays top-4 everywhere; <code>Always-Cheap</code> swings #8 → #1 in Budget-Tight and <code>Always-Frontier</code> swings #1 → #11.</figcaption>
+            </figure>
+
+            <div class="tbl-wrap">
+              <table id="tbl-1" data-report-numbered="table" data-report-number="1">
+                <caption>Table 1 · Signed 6-dimension Pareto distances and Constrained Utopia-Distance across all 12 committed strategies<span>0.00 = undominated by the live frontier on that plane. Oracle (hindsight bound) is shown for reference and excluded from Utopia bounds. *Always-Frontier counted_n = 94/181.</span></caption>
+                <thead><tr><th class="num">Rk</th><th>Strategy</th><th class="num">Pass%</th><th class="num">Cost</th><th class="num">Cost d</th><th class="num">Calls d</th><th class="num">Tok d</th><th class="num">Sp95 d</th><th class="num">Cp95 d</th><th class="num">CV d</th><th class="num">Naive-P</th><th class="num">Utopia</th><th class="num">Bal / Bgt / Lat</th></tr></thead>
+                <tbody><tr data-cls="blocked"><td class="num"><b>#1</b></td><td><strong>Price-Cascade</strong> <span class="chip chip-accent">blocked</span> <span class="sub-meta">n=166</span></td><td class="num">97.24%</td><td class="num">$22.27</td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num">0.16</td><td class="num">0.008 <span class="sub-meta">(#1)</span></td><td class="num"><b>0.2791</b></td><td class="num">#1 / #4 / #3</td></tr><tr data-cls="blocked"><td class="num"><b>#2</b></td><td><strong>kNN-sem-casc (w/in)</strong> <span class="chip chip-accent">blocked</span> <span class="sub-meta">n=170</span></td><td class="num">97.24%</td><td class="num">$25.47</td><td class="num">0.02</td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num">0.00</td><td class="num">0.009 <span class="sub-meta">(#2)</span></td><td class="num"><b>0.2839</b></td><td class="num">#2 / #5 / #2</td></tr><tr data-cls="live"><td class="num"><b>#3</b></td><td><strong>Always-Frontier</strong> <span class="chip chip-good">live</span> <span class="sub-meta">n=94*</span></td><td class="num">95.03%</td><td class="num">$94.37</td><td class="num">0.34</td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num">0.154 <span class="sub-meta">(#7)</span></td><td class="num"><b>0.3520</b></td><td class="num">#5 / #11 / #1</td></tr><tr data-cls="live"><td class="num"><b>#4</b></td><td><strong>Session-Cascade</strong> <span class="chip chip-good">live</span> <span class="sub-meta">n=166</span></td><td class="num">97.24%</td><td class="num">$23.40</td><td class="num"><b>0.00</b></td><td class="num">0.08</td><td class="num">0.05</td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num">0.14</td><td class="num">0.031 <span class="sub-meta">(#4)</span></td><td class="num"><b>0.3661</b></td><td class="num">#6 / #6 / #8</td></tr><tr data-cls="live"><td class="num"><b>#5</b></td><td><strong>kNN-sem-cascade</strong> <span class="chip chip-good">live</span> <span class="sub-meta">n=168</span></td><td class="num">97.24%</td><td class="num">$26.88</td><td class="num">0.03</td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num">0.015 <span class="sub-meta">(#3)</span></td><td class="num"><b>0.3665</b></td><td class="num">#9 / #9 / #7</td></tr><tr data-cls="blocked"><td class="num"><b>#6</b></td><td><strong>Diff-Band-cascade</strong> <span class="chip chip-accent">blocked</span> <span class="sub-meta">n=166</span></td><td class="num">97.24%</td><td class="num">$23.70</td><td class="num">0.00</td><td class="num">0.08</td><td class="num">0.05</td><td class="num"><b>0.00</b></td><td class="num">0.00</td><td class="num">0.12</td><td class="num">0.032 <span class="sub-meta">(#5)</span></td><td class="num"><b>0.3669</b></td><td class="num">#7 / #7 / #9</td></tr><tr data-cls="blocked"><td class="num"><b>#7</b></td><td><strong>kNN-diff-cascade</strong> <span class="chip chip-accent">blocked</span> <span class="sub-meta">n=166</span></td><td class="num">97.24%</td><td class="num">$23.70</td><td class="num">0.00</td><td class="num">0.08</td><td class="num">0.05</td><td class="num"><b>0.00</b></td><td class="num">0.00</td><td class="num">0.12</td><td class="num">0.032 <span class="sub-meta">(#6)</span></td><td class="num"><b>0.3669</b></td><td class="num">#8 / #8 / #10</td></tr><tr data-cls="live"><td class="num"><b>#8</b></td><td><strong>Always-Cheap</strong> <span class="chip chip-good">live</span> <span class="sub-meta">n=171</span></td><td class="num">75.14%</td><td class="num">$1.48</td><td class="num"><b>0.00</b></td><td class="num">0.65</td><td class="num"><b>0.00</b></td><td class="num">0.64</td><td class="num"><b>0.00</b></td><td class="num">0.65</td><td class="num">0.227 <span class="sub-meta">(#9)</span></td><td class="num"><b>0.5734</b></td><td class="num">#3 / #1 / #4</td></tr><tr data-cls="control"><td class="num"><b>#9</b></td><td><strong>kNN-difficulty</strong> <span class="chip chip-warn">control</span> <span class="sub-meta">n=171</span></td><td class="num">75.14%</td><td class="num">$1.77</td><td class="num">0.03</td><td class="num">0.65</td><td class="num"><b>0.00</b></td><td class="num">0.64</td><td class="num">0.00</td><td class="num">0.65</td><td class="num">0.241 <span class="sub-meta">(#10)</span></td><td class="num"><b>0.5844</b></td><td class="num">#4 / #2 / #5</td></tr><tr data-cls="control"><td class="num"><b>#10</b></td><td><strong>kNN-semantic</strong> <span class="chip chip-warn">control</span> <span class="sub-meta">n=173</span></td><td class="num">76.80%</td><td class="num">$5.70</td><td class="num"><b>0.00</b></td><td class="num">0.60</td><td class="num"><b>0.00</b></td><td class="num">0.59</td><td class="num"><b>0.00</b></td><td class="num">0.66</td><td class="num">0.211 <span class="sub-meta">(#8)</span></td><td class="num"><b>0.6107</b></td><td class="num">#10 / #3 / #6</td></tr><tr data-cls="blocked"><td class="num"><b>#11</b></td><td><strong>kNN-sem-tier</strong> <span class="chip chip-accent">blocked</span> <span class="sub-meta">n=173</span></td><td class="num">66.30%</td><td class="num">$7.84</td><td class="num">0.49</td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num">0.93</td><td class="num">0.34</td><td class="num">0.98</td><td class="num">0.379 <span class="sub-meta">(#11)</span></td><td class="num"><b>0.9329</b></td><td class="num">#11 / #10 / #11</td></tr><tr data-cls="bound"><td class="num"><b>—</b></td><td><strong>Oracle (Bound)</strong> <span class="chip chip-muted">bound</span> <span class="sub-meta">n=168</span></td><td class="num">97.24%</td><td class="num">$14.75</td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num"><b>0.00</b></td><td class="num">0.42</td><td class="num">0.021 <span class="sub-meta">(—)</span></td><td class="num"><b>0.1742</b></td><td class="num">— / — / —</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="view-sec" data-view-id="scanners" aria-label="Headroom and Scanners">
+          <div class="panel">
+            <h2>Can Static Codebase Scanning Beat Escalation Alone?</h2>
+            <p>We evaluated whether scanning a repository on turn 1 (BM25 lexical retrieval, dense code embeddings, AST import/PageRank blast radius, and git churn) can predict cheap-model failure accurately enough to skip wasted cheap sessions before they run. Even after repairing every extractor bug (pushing BM25 Recall@5 to <strong>79.8%</strong> and <code>src/</code>/<code>lib/</code> AST resolution to <strong>99.0%</strong>), <strong>0 of 23</strong> static codebase specifications cleared the repo-aware permutation null (<code>p95 = 0.636</code>) on 500 SWE-bench Verified tasks — whereas human difficulty labels (<code>0.739</code>) and oracle patch size (<code>0.768</code>) proved the label is learnable.</p>
+
+            <figure class="chart-card" id="fig-5" data-report-numbered="figure" data-report-number="5">
+              <div class="chart-stage" style="--chart-width: 760px" tabindex="0" role="group" aria-labelledby="fig-5-title"><svg viewBox="0 0 700 260" role="img" aria-labelledby="fig-5-title fig-5-desc">
+<title id="fig-5-title">Figure 5: Deferral classifier AUROC headroom sensitivity</title>
+<desc id="fig-5-desc">Required AUROC across published 181-task, unimputed 166-task path, and hard 59-task complete subsets, plus tail-shape sensitivity.</desc>
+<text x="12" y="18" font-size="10.2" font-weight="700" fill="#172033">A · Required AUROC (Proposed Gate Joint Pass)</text>
+<rect x="122" y="38" width="196" height="174" fill="#fafbfd" stroke="#cbd5e1"/>
+<rect x="122" y="22" width="10" height="8" fill="#2b59c3"/><text x="135" y="29" font-size="8.2" fill="#172033">Joint >=50%</text>
+<rect x="206" y="22" width="10" height="8" fill="#a82d39"/><text x="219" y="29" font-size="8.2" fill="#172033">Joint >=80%</text>
+<line x1="122.0" y1="38" x2="122.0" y2="212" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="122.0" y="225" text-anchor="middle" font-size="8.2" fill="#475569">0.50</text>
+<line x1="165.6" y1="38" x2="165.6" y2="212" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="165.6" y="225" text-anchor="middle" font-size="8.2" fill="#475569">0.60</text>
+<line x1="209.1" y1="38" x2="209.1" y2="212" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="209.1" y="225" text-anchor="middle" font-size="8.2" fill="#475569">0.70</text>
+<line x1="252.7" y1="38" x2="252.7" y2="212" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="252.7" y="225" text-anchor="middle" font-size="8.2" fill="#475569">0.80</text>
+<line x1="296.2" y1="38" x2="296.2" y2="212" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="296.2" y="225" text-anchor="middle" font-size="8.2" fill="#475569">0.90</text>
+<text x="116" y="68" text-anchor="end" font-size="8.8" font-weight="700" fill="#172033">Published (n=181)</text>
+<text x="116" y="80" text-anchor="end" font-size="7.6" fill="#475569">Ora2 cost +14.2%</text>
+<rect x="122" y="54" width="113.2" height="12" rx="2" fill="#2b59c3"/>
+<text x="239.2" y="63" font-size="8.2" font-weight="700" fill="#2b59c3">0.76</text>
+<rect x="122" y="69" width="139.4" height="12" rx="2" fill="#a82d39"/>
+<text x="265.4" y="78" font-size="8.2" font-weight="700" fill="#a82d39">0.82</text>
+<text x="116" y="122" text-anchor="end" font-size="8.8" font-weight="700" fill="#172033">Unimputed Path (166)</text>
+<text x="116" y="134" text-anchor="end" font-size="7.6" fill="#475569">Ora2 cost +12.2%</text>
+<rect x="122" y="108" width="122.0" height="12" rx="2" fill="#2b59c3"/>
+<text x="248.0" y="117" font-size="8.2" font-weight="700" fill="#2b59c3">0.78</text>
+<rect x="122" y="123" width="148.1" height="12" rx="2" fill="#a82d39"/>
+<text x="274.1" y="132" font-size="8.2" font-weight="700" fill="#a82d39">0.84</text>
+<text x="116" y="176" text-anchor="end" font-size="8.8" font-weight="700" fill="#172033">Hard CC4 (n=59)</text>
+<text x="116" y="188" text-anchor="end" font-size="7.6" fill="#475569">Ora2 cost +13.7%</text>
+<rect x="122" y="162" width="26.1" height="12" rx="2" fill="#2b59c3"/>
+<text x="152.1" y="171" font-size="8.2" font-weight="700" fill="#2b59c3">0.56</text>
+<rect x="122" y="177" width="78.4" height="12" rx="2" fill="#a82d39"/>
+<text x="204.4" y="186" font-size="8.2" font-weight="700" fill="#a82d39">0.68</text>
+<text x="220.0" y="252" text-anchor="middle" font-size="8.8" font-weight="600" fill="#172033">Required Router AUROC (Proposed Gate)</text>
+<text x="358" y="18" font-size="10.2" font-weight="700" fill="#172033">B · Tail-Shape Fragility at Fixed AUROC = 0.74</text>
+<rect x="478" y="38" width="176" height="174" fill="#fafbfd" stroke="#cbd5e1"/>
+<line x1="478.0" y1="38" x2="478.0" y2="212" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="478.0" y="225" text-anchor="middle" font-size="8.2" fill="#475569">0%</text>
+<line x1="522.0" y1="38" x2="522.0" y2="212" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="522.0" y="225" text-anchor="middle" font-size="8.2" fill="#475569">25%</text>
+<line x1="566.0" y1="38" x2="566.0" y2="212" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="566.0" y="225" text-anchor="middle" font-size="8.2" fill="#475569">50%</text>
+<line x1="610.0" y1="38" x2="610.0" y2="212" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="610.0" y="225" text-anchor="middle" font-size="8.2" fill="#475569">75%</text>
+<line x1="654.0" y1="38" x2="654.0" y2="212" stroke="#e2e8f0" stroke-width="0.8"/>
+<text x="654.0" y="225" text-anchor="middle" font-size="8.2" fill="#475569">100%</text>
+<text x="472" y="61" text-anchor="end" font-size="8.6" font-weight="700" fill="#172033">Bottom-heavy</text>
+<text x="472" y="72" text-anchor="end" font-size="7.5" fill="#475569">prec@15%=0.35</text>
+<rect x="478" y="53" width="2.8" height="16" rx="3" fill="#a82d39"/>
+<text x="484.8" y="64" font-size="8.5" font-weight="700" fill="#a82d39">1.6%</text>
+<text x="472" y="101" text-anchor="end" font-size="8.6" font-weight="700" fill="#172033">Symmetric binorm</text>
+<text x="472" y="112" text-anchor="end" font-size="7.5" fill="#475569">prec@15%=0.55</text>
+<rect x="478" y="93" width="84.1" height="16" rx="3" fill="#d97706"/>
+<text x="566.1" y="104" font-size="8.5" font-weight="700" fill="#d97706">47.8%</text>
+<text x="472" y="141" text-anchor="end" font-size="8.6" font-weight="700" fill="#172033">Top-heavy</text>
+<text x="472" y="152" text-anchor="end" font-size="7.5" fill="#475569">prec@15%=0.75</text>
+<rect x="478" y="133" width="168.1" height="16" rx="3" fill="#0f766e"/>
+<text x="650.1" y="144" font-size="8.5" font-weight="700" fill="#0f766e">95.5%</text>
+<text x="472" y="181" text-anchor="end" font-size="8.6" font-weight="700" fill="#172033">Spike-mixture</text>
+<text x="472" y="192" text-anchor="end" font-size="7.5" fill="#475569">prec@15%=0.83</text>
+<rect x="478" y="173" width="172.7" height="16" rx="3" fill="#1b6b4a"/>
+<text x="654.7" y="184" font-size="8.5" font-weight="700" fill="#1b6b4a">98.1%</text>
+<text x="566.0" y="252" text-anchor="middle" font-size="8.8" font-weight="600" fill="#172033">% of 1,000 Draws Clearing Joint Gate</text>
+</svg></div>
+              <figcaption><strong>Figure 5.</strong> Required deferral classifier AUROC across matrix subsets (0.76–0.78 for ≥50% joint clear; 0.82–0.84 for ≥80% joint clear) and sensitivity to top-15% precision tail shape.</figcaption>
+            </figure>
+
+            <div class="tbl-wrap">
+              <table id="tbl-2" data-report-numbered="table" data-report-number="2">
+                <caption>Table 2 · Headroom sensitivity across corpus subsets (deferral at f = 15%)</caption>
+                <thead><tr><th>Corpus subset</th><th class="num">n</th><th class="num">Cheap fail</th><th class="num">Marginal</th><th class="num">Joint ≥50%</th><th class="num">Joint ≥80%</th><th class="num">1-Stage Oracle</th><th class="num">2-Stage Oracle</th></tr></thead>
+                <tbody><tr><td><strong>Published 181-task matrix (31.3% imputed)</strong></td><td class="num">181</td><td class="num">24.9%</td><td class="num">0.74</td><td class="num"><b>0.76</b></td><td class="num"><b>0.82</b></td><td class="num">+2.31% / +17.1% sess</td><td class="num">+14.23% / +24.2% sess</td></tr><tr><td><strong>Strictly unimputed Price-Cascade path (n = 166)</strong></td><td class="num">166</td><td class="num">24.1%</td><td class="num">0.78</td><td class="num"><b>0.78</b></td><td class="num"><b>0.84</b></td><td class="num">+2.42% / +17.1% sess</td><td class="num">+12.18% / +23.1% sess</td></tr><tr><td><strong>All 4 rungs measured (hard-selected, n = 59)</strong></td><td class="num">59</td><td class="num">44.1%</td><td class="num">0.56</td><td class="num"><b>0.56</b></td><td class="num"><b>0.68</b></td><td class="num">+1.85% / +23.0% sess</td><td class="num">+13.68% / +35.4% sess</td></tr></tbody>
+              </table>
+            </div>
+
+            <figure class="chart-card" id="fig-6" data-report-numbered="figure" data-report-number="6">
+              <div class="chart-stage" style="--chart-width: 760px" tabindex="0" role="group" aria-labelledby="fig-6-title"><svg viewBox="0 0 700 422" role="img" aria-labelledby="fig-6-title fig-6-desc">
+<title id="fig-6-title">Figure 6: Static codebase scanner evaluation on 500 SWE-bench Verified tasks</title>
+<desc id="fig-6-desc">Localization recall gains alongside leave-one-repo-out AUROC for static codebase features versus human difficulty and gold patch reference baselines.</desc>
+<text x="12" y="16" font-size="10.2" font-weight="700" fill="#172033">A · Static Extractor Repairs (v1 Broken vs v2 Repaired, n = 500 SWE-bench Verified)</text>
+<rect x="520" y="6" width="10" height="9" fill="#94a3b8"/><text x="534" y="14" font-size="8.5" fill="#475569">v1 (broken)</text>
+<rect x="606" y="6" width="10" height="9" fill="#0f766e"/><text x="620" y="14" font-size="8.5" fill="#0f766e">v2 (repaired)</text>
+<rect x="14" y="24" width="162" height="68" rx="7" fill="#fafbfd" stroke="#cbd5e1"/>
+<text x="22" y="38" font-size="8.4" font-weight="700" fill="#172033">BM25 Recall@1</text>
+<rect x="22" y="46" width="24.3" height="12" rx="2" fill="#94a3b8"/>
+<text x="50.3" y="55" font-size="8.2" fill="#475569">23.8%</text>
+<rect x="22" y="63" width="48.8" height="14" rx="2" fill="#0f766e"/>
+<text x="74.8" y="73" font-size="8.8" font-weight="700" fill="#0f766e">47.8%</text>
+<rect x="184" y="24" width="162" height="68" rx="7" fill="#fafbfd" stroke="#cbd5e1"/>
+<text x="192" y="38" font-size="8.4" font-weight="700" fill="#172033">BM25 Recall@5</text>
+<rect x="192" y="46" width="51.4" height="12" rx="2" fill="#94a3b8"/>
+<text x="247.4" y="55" font-size="8.2" fill="#475569">50.4%</text>
+<rect x="192" y="63" width="81.4" height="14" rx="2" fill="#0f766e"/>
+<text x="277.4" y="73" font-size="8.8" font-weight="700" fill="#0f766e">79.8%</text>
+<rect x="354" y="24" width="162" height="68" rx="7" fill="#fafbfd" stroke="#cbd5e1"/>
+<text x="362" y="38" font-size="8.4" font-weight="700" fill="#172033">AST Res (src/lib, 1/repo)</text>
+<rect x="362" y="46" width="2.0" height="12" rx="2" fill="#94a3b8"/>
+<text x="368.0" y="55" font-size="8.2" fill="#475569">0.1%</text>
+<rect x="362" y="63" width="100.9" height="14" rx="2" fill="#0f766e"/>
+<text x="466.9" y="73" font-size="8.8" font-weight="700" fill="#0f766e">99.0%</text>
+<rect x="524" y="24" width="162" height="68" rx="7" fill="#fafbfd" stroke="#cbd5e1"/>
+<text x="532" y="38" font-size="8.4" font-weight="700" fill="#172033">A2 Gold Hunk (@1.8K)</text>
+<rect x="532" y="46" width="15.7" height="12" rx="2" fill="#94a3b8"/>
+<text x="551.7" y="55" font-size="8.2" fill="#475569">15.4%</text>
+<rect x="532" y="63" width="24.1" height="14" rx="2" fill="#0f766e"/>
+<text x="560.1" y="73" font-size="8.8" font-weight="700" fill="#0f766e">23.6%</text>
+<text x="12" y="114" font-size="10.2" font-weight="700" fill="#172033">B · Unbiased AUROC (Best Non-Transductive Model/Arm + Transductive A4_v2* vs 23-Spec Null)</text>
+<circle cx="192" cy="126" r="4" fill="#2b59c3"/><text x="200" y="129" font-size="8.4" fill="#172033">LORO-U (best non-transd)</text>
+<circle cx="332" cy="126" r="4" fill="#ffffff" stroke="#2b59c3" stroke-width="1.6"/><text x="340" y="129" font-size="8.4" fill="#172033">Transd.*</text>
+<polygon points="396,122 400.5,130 391.5,130" fill="#7c3aed"/><text x="405" y="129" font-size="8.4" fill="#172033">Seen-50 Mean</text>
+<line x1="484" y1="126" x2="500" y2="126" stroke="#b45309" stroke-dasharray="3 2" stroke-width="1.4"/><text x="504" y="129" font-size="8.4" fill="#b45309">23-Spec Null p95</text>
+<line x1="598" y1="126" x2="614" y2="126" stroke="#a82d39" stroke-dasharray="3 2" stroke-width="1.4"/><text x="618" y="129" font-size="8.4" fill="#a82d39">0.76 Bar</text>
+<rect x="192" y="136" width="438" height="240" fill="#fafbfd" stroke="#cbd5e1"/>
+<rect x="192" y="136" width="258.9" height="240" fill="#eef2f7"/>
+<line x1="301.5" y1="136" x2="301.5" y2="376" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="2 2"/>
+<line x1="450.9" y1="136" x2="450.9" y2="376" stroke="#b45309" stroke-width="1.3" stroke-dasharray="4 2"/>
+<line x1="586.2" y1="136" x2="586.2" y2="376" stroke="#a82d39" stroke-width="1.3" stroke-dasharray="3 2"/>
+<text x="184" y="149.2" text-anchor="end" font-size="8.5" font-weight="700" fill="#8c5610">Gold Patch Size [ref] (Rdg)</text>
+<line x1="595.0" y1="146.0" x2="549.1" y2="146.0" stroke="#cbd5e1" stroke-width="2"/>
+<circle cx="595.0" cy="146.0" r="4.2" fill="#2b59c3" stroke="#ffffff" stroke-width="0.8"/>
+<polygon points="549.1,141.6 553.5,149.6 544.7,149.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.8"/>
+<text x="694" y="149.2" text-anchor="end" font-size="8.2" fill="#334155">0.768 / 0.726</text>
+<rect x="192" y="156" width="438" height="20" fill="#f8fafc" fill-opacity="0.7"/>
+<text x="184" y="169.2" text-anchor="end" font-size="8.5" font-weight="700" fill="#8c5610">Human Difficulty [ref] (LR)</text>
+<line x1="562.8" y1="166.0" x2="493.5" y2="166.0" stroke="#cbd5e1" stroke-width="2"/>
+<circle cx="562.8" cy="166.0" r="4.2" fill="#2b59c3" stroke="#ffffff" stroke-width="0.8"/>
+<polygon points="493.5,161.6 497.9,169.6 489.1,169.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.8"/>
+<text x="694" y="169.2" text-anchor="end" font-size="8.2" fill="#334155">0.739 / 0.675</text>
+<text x="184" y="189.2" text-anchor="end" font-size="8.5" font-weight="700" fill="#475569">A4_v2 Git (LR-z transd.*)</text>
+<line x1="430.2" y1="186.0" x2="333.9" y2="186.0" stroke="#cbd5e1" stroke-width="2"/>
+<circle cx="430.2" cy="186.0" r="4.2" fill="#ffffff" stroke="#2b59c3" stroke-width="1.8"/>
+<polygon points="333.9,181.6 338.3,189.6 329.5,189.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.8"/>
+<text x="694" y="189.2" text-anchor="end" font-size="8.2" fill="#334155">0.618 / 0.530</text>
+<rect x="192" y="196" width="438" height="20" fill="#f8fafc" fill-opacity="0.7"/>
+<text x="184" y="209.2" text-anchor="end" font-size="8.5" font-weight="700" fill="#172033">A5_v2+E1 Hybrid (RF)</text>
+<line x1="410.9" y1="206.0" x2="432.2" y2="206.0" stroke="#cbd5e1" stroke-width="2"/>
+<circle cx="410.9" cy="206.0" r="4.2" fill="#2b59c3" stroke="#ffffff" stroke-width="0.8"/>
+<polygon points="432.2,201.6 436.6,209.6 427.8,209.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.8"/>
+<text x="694" y="209.2" text-anchor="end" font-size="8.2" fill="#334155">0.600 / 0.619</text>
+<text x="184" y="229.2" text-anchor="end" font-size="8.5" font-weight="700" fill="#172033">A0 Wire Only (&lt;1 ms) (Rdg)</text>
+<line x1="379.5" y1="226.0" x2="332.8" y2="226.0" stroke="#cbd5e1" stroke-width="2"/>
+<circle cx="379.5" cy="226.0" r="4.2" fill="#2b59c3" stroke="#ffffff" stroke-width="0.8"/>
+<polygon points="332.8,221.6 337.2,229.6 328.4,229.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.8"/>
+<text x="694" y="229.2" text-anchor="end" font-size="8.2" fill="#334155">0.571 / 0.529</text>
+<rect x="192" y="236" width="438" height="20" fill="#f8fafc" fill-opacity="0.7"/>
+<text x="184" y="249.2" text-anchor="end" font-size="8.5" font-weight="400" fill="#172033">A3_v2 Clean AST Import (Rdg)</text>
+<line x1="374.3" y1="246.0" x2="301.5" y2="246.0" stroke="#cbd5e1" stroke-width="2"/>
+<circle cx="374.3" cy="246.0" r="4.2" fill="#2b59c3" stroke="#ffffff" stroke-width="0.8"/>
+<polygon points="301.5,241.6 305.9,249.6 297.1,249.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.8"/>
+<text x="694" y="249.2" text-anchor="end" font-size="8.2" fill="#334155">0.567 / 0.500</text>
+<text x="184" y="269.2" text-anchor="end" font-size="8.5" font-weight="400" fill="#172033">A2_v2 Clean Dense RAG (RF)</text>
+<line x1="373.4" y1="266.0" x2="349.4" y2="266.0" stroke="#cbd5e1" stroke-width="2"/>
+<circle cx="373.4" cy="266.0" r="4.2" fill="#2b59c3" stroke="#ffffff" stroke-width="0.8"/>
+<polygon points="349.4,261.6 353.8,269.6 345.0,269.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.8"/>
+<text x="694" y="269.2" text-anchor="end" font-size="8.2" fill="#334155">0.566 / 0.544</text>
+<rect x="192" y="276" width="438" height="20" fill="#f8fafc" fill-opacity="0.7"/>
+<text x="184" y="289.2" text-anchor="end" font-size="8.5" font-weight="400" fill="#172033">E1 Prompt Embed (RF)</text>
+<line x1="373.7" y1="286.0" x2="424.9" y2="286.0" stroke="#cbd5e1" stroke-width="2"/>
+<circle cx="373.7" cy="286.0" r="4.2" fill="#2b59c3" stroke="#ffffff" stroke-width="0.8"/>
+<polygon points="424.9,281.6 429.3,289.6 420.5,289.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.8"/>
+<text x="694" y="289.2" text-anchor="end" font-size="8.2" fill="#334155">0.566 / 0.613</text>
+<text x="184" y="309.2" text-anchor="end" font-size="8.5" font-weight="400" fill="#172033">A4_v2 Clean Git (RF)</text>
+<line x1="369.1" y1="306.0" x2="355.2" y2="306.0" stroke="#cbd5e1" stroke-width="2"/>
+<circle cx="369.1" cy="306.0" r="4.2" fill="#2b59c3" stroke="#ffffff" stroke-width="0.8"/>
+<polygon points="355.2,301.6 359.6,309.6 350.8,309.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.8"/>
+<text x="694" y="309.2" text-anchor="end" font-size="8.2" fill="#334155">0.562 / 0.549</text>
+<rect x="192" y="316" width="438" height="20" fill="#f8fafc" fill-opacity="0.7"/>
+<text x="184" y="329.2" text-anchor="end" font-size="8.5" font-weight="400" fill="#172033">A5_v2 Fused All Clean (Rdg)</text>
+<line x1="355.3" y1="326.0" x2="365.3" y2="326.0" stroke="#cbd5e1" stroke-width="2"/>
+<circle cx="355.3" cy="326.0" r="4.2" fill="#2b59c3" stroke="#ffffff" stroke-width="0.8"/>
+<polygon points="365.3,321.6 369.7,329.6 360.9,329.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.8"/>
+<text x="694" y="329.2" text-anchor="end" font-size="8.2" fill="#334155">0.549 / 0.558</text>
+<text x="184" y="349.2" text-anchor="end" font-size="8.5" font-weight="400" fill="#172033">A1_v2 Clean BM25 (Rdg)</text>
+<line x1="302.6" y1="346.0" x2="370.0" y2="346.0" stroke="#cbd5e1" stroke-width="2"/>
+<circle cx="302.6" cy="346.0" r="4.2" fill="#2b59c3" stroke="#ffffff" stroke-width="0.8"/>
+<polygon points="370.0,341.6 374.4,349.6 365.6,349.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.8"/>
+<text x="694" y="349.2" text-anchor="end" font-size="8.2" fill="#334155">0.501 / 0.563</text>
+<rect x="192" y="356" width="438" height="20" fill="#f8fafc" fill-opacity="0.7"/>
+<text x="184" y="369.2" text-anchor="end" font-size="8.5" font-weight="400" fill="#172033">E2 Wire + Repo One-Hot (Rdg)</text>
+<line x1="369.9" y1="366.0" x2="412.3" y2="366.0" stroke="#cbd5e1" stroke-width="2"/>
+<circle cx="369.9" cy="366.0" r="4.2" fill="#2b59c3" stroke="#ffffff" stroke-width="0.8"/>
+<polygon points="412.3,361.6 416.7,369.6 407.9,369.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.8"/>
+<text x="694" y="369.2" text-anchor="end" font-size="8.2" fill="#334155">0.562 / 0.601</text>
+<text x="246.8" y="389" text-anchor="middle" font-size="8.5" fill="#475569">0.45</text>
+<text x="301.5" y="389" text-anchor="middle" font-size="8.5" fill="#475569">0.50</text>
+<text x="356.2" y="389" text-anchor="middle" font-size="8.5" fill="#475569">0.55</text>
+<text x="411.0" y="389" text-anchor="middle" font-size="8.5" fill="#475569">0.60</text>
+<text x="465.8" y="389" text-anchor="middle" font-size="8.5" fill="#475569">0.65</text>
+<text x="520.5" y="389" text-anchor="middle" font-size="8.5" fill="#475569">0.70</text>
+<text x="575.2" y="389" text-anchor="middle" font-size="8.5" fill="#475569">0.75</text>
+<text x="411.0" y="417" text-anchor="middle" font-size="8.8" font-weight="600" fill="#172033">AUROC (LORO-U / Seen-50 Mean; 23-Spec Null p95 = 0.636; *transd. uses held-out repo feature stats)</text>
+</svg></div>
+              <figcaption><strong>Figure 6.</strong> Repaired static localization recall (top) and leave-one-repo-out AUROC across all static codebase feature arms versus reference baselines on 500 tasks (bottom).</figcaption>
+            </figure>
+
+            <div class="tbl-wrap">
+              <table id="tbl-3" data-report-numbered="table" data-report-number="3">
+                <caption>Table 3 · 500-task leave-one-repo-out (LORO) evaluation of static codebase scanners<span>All non-transductive Class A and hybrid arms stay inside the 23-spec repo-aware null (p95 = 0.6364). Control arm R_repo_meta_only rises on LORO-U via commit-era drift in small repos and collapses to 0.500 on Seen-50.</span></caption>
+                <thead><tr><th>Arm</th><th>Category</th><th class="num">Feats</th><th class="num">LORO-LR</th><th class="num">LORO-Rdg</th><th class="num">LORO-RF</th><th class="num">Best NT</th><th class="num">LORO-W (Rdg)</th><th class="num">Seen-50 (Rdg)</th></tr></thead>
+                <tbody><tr><td><code>E1_embed</code></td><td>Wire Baseline</td><td class="num">768</td><td class="num">0.4840</td><td class="num">0.5149</td><td class="num">0.5659</td><td class="num"><b>0.5659</b></td><td class="num">0.5266</td><td class="num">0.5671 ± 0.054</td></tr><tr><td><code>E2_leakfree</code></td><td>Wire Baseline</td><td class="num">25</td><td class="num">0.5332</td><td class="num">0.5625</td><td class="num">0.4583</td><td class="num"><b>0.5625</b></td><td class="num">0.5492</td><td class="num">0.6012 ± 0.037</td></tr><tr><td><code>R_repo_meta_only</code></td><td>Drift Control</td><td class="num">4</td><td class="num">0.6485</td><td class="num">0.6406</td><td class="num">0.5924</td><td class="num"><b>0.6485</b></td><td class="num">0.5275</td><td class="num">0.5029 ± 0.024</td></tr><tr><td><code>A0_wire_only</code></td><td>Static Codebase</td><td class="num">13</td><td class="num">0.5272</td><td class="num">0.5712</td><td class="num">0.4166</td><td class="num"><b>0.5712</b></td><td class="num">0.5485</td><td class="num">0.5286 ± 0.053</td></tr><tr><td><code>A1_v2_clean_bm25</code></td><td>Static Codebase</td><td class="num">19</td><td class="num">0.4928</td><td class="num">0.5010</td><td class="num">0.4915</td><td class="num"><b>0.5010</b></td><td class="num">0.5316</td><td class="num">0.5626 ± 0.059</td></tr><tr><td><code>A2_v2_clean_dense</code></td><td>Static Codebase</td><td class="num">8</td><td class="num">0.5337</td><td class="num">0.5334</td><td class="num">0.5657</td><td class="num"><b>0.5657</b></td><td class="num">0.5352</td><td class="num">0.5589 ± 0.051</td></tr><tr><td><code>A3_v2_clean_ast_ppr</code></td><td>Static Codebase</td><td class="num">16</td><td class="num">0.5369</td><td class="num">0.5665</td><td class="num">0.5421</td><td class="num"><b>0.5665</b></td><td class="num">0.5133</td><td class="num">0.5000 ± 0.047</td></tr><tr><td><code>A4_v2_clean_git</code></td><td>Static Codebase</td><td class="num">14</td><td class="num">0.4901</td><td class="num">0.5305</td><td class="num">0.5617</td><td class="num"><b>0.5617</b></td><td class="num">0.5064</td><td class="num">0.4878 ± 0.034</td></tr><tr><td><code>A5_v2_fused_no_dense</code></td><td>Static Codebase</td><td class="num">62</td><td class="num">0.4913</td><td class="num">0.5255</td><td class="num">0.5081</td><td class="num"><b>0.5255</b></td><td class="num">0.5289</td><td class="num">0.5436 ± 0.052</td></tr><tr><td><code>A5_v2_fused_all</code></td><td>Static Codebase</td><td class="num">70</td><td class="num">0.4969</td><td class="num">0.5491</td><td class="num">0.5305</td><td class="num"><b>0.5491</b></td><td class="num">0.5359</td><td class="num">0.5583 ± 0.048</td></tr><tr><td><code>A5_v2_plus_E1_pca</code></td><td>Codebase + Embed</td><td class="num">838</td><td class="num">0.5557</td><td class="num">0.5662</td><td class="num">0.5999</td><td class="num"><b>0.5999</b></td><td class="num">0.5825</td><td class="num">0.5976 ± 0.045</td></tr><tr><td><code>REF_human_difficulty</code></td><td>Human Tag Ref</td><td class="num">1</td><td class="num">0.7386</td><td class="num">0.7386</td><td class="num">0.7381</td><td class="num"><b>0.7386</b></td><td class="num">0.6832</td><td class="num">0.6753 ± 0.054</td></tr><tr><td><code>REF_gold_patch_size</code></td><td>Oracle Patch Ref</td><td class="num">2</td><td class="num">0.7649</td><td class="num">0.7680</td><td class="num">0.7139</td><td class="num"><b>0.7680</b></td><td class="num">0.7235</td><td class="num">0.7261 ± 0.058</td></tr></tbody>
+              </table>
+            </div>
+
+            <div class="notice">
+              <h3>Note on Prompt-Augmentation Localization Pilots (Class B — Quarantined)</h3>
+              <p style="margin:0;color:var(--ink)">A 20-task live pilot injecting retrieved file hints or an LLM scout summary into the agent prompt was quarantined as an <strong>inconclusive / invalid instrument</strong> rather than claimed as a negative result. Six harness defects voided the comparison:</p>
+              <ul>
+                <li>Silent upstream API model alias rerouting lifted the baseline from 50% historical to 90% live, leaving 18/19 gradable tasks already solved (zero McNemar statistical power).</li>
+                <li>Open container internet access allowed 9/20 scout runs to fetch upstream patches or hidden tests from GitHub.</li>
+                <li>A harness grading bug on 1 task plus 3,200-char scout truncation (76.5% of gold files truncated) and prompt-framing confusion inside <code>&lt;pr_description&gt;</code> distorted the injected arms.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="view-sec" data-view-id="taxonomy" aria-label="15-Approach Taxonomy">
+          <div class="panel" data-report-component="filter" id="filter-taxonomy">
+            <h2>15-Approach SOTA Codebase-Aware Routing Taxonomy</h2>
+            <p>Every major approach from information retrieval, program analysis, recommender systems, and LLM routing mapped to its routing class and post-audit disposition in Shunt.</p>
+            <div class="tools">
+              <label for="tax-q">Search:</label>
+              <input id="tax-q" type="search" placeholder="Filter approaches…" autocomplete="off" spellcheck="false" data-report-filter-control="tax-q">
+              <label for="tax-c">Class:</label>
+              <select id="tax-c" data-report-filter-control="tax-c">
+                <option value="all">All classes (15)</option>
+                <option value="cascade">Shipped Cascade (1)</option>
+                <option value="class-a">Class A — Static Routing</option>
+                <option value="class-b">Class B — Prompt Augmentation</option>
+                <option value="class-c">Class C — Parametric / Weights</option>
+              </select>
+              <button type="button" class="btn" id="tax-rst">Reset</button>
+              <span class="cnt" id="tax-cnt" role="status" aria-live="polite">15 / 15 shown</span>
+            </div>
+            <div class="tbl-wrap">
+              <table id="tbl-4" data-report-numbered="table" data-report-number="4" data-report-filter-target>
+                <caption>Table 4 · Exhaustive taxonomy of codebase-aware routing approaches and Shunt verdicts</caption>
+                <thead><tr><th class="num">#</th><th>Approach</th><th>Class</th><th>Verdict</th><th>Measured Evidence / Constraint</th></tr></thead>
+                <tbody><tr data-cls="cascade"><td class="num">1</td><td><strong>Verification-Driven Price / Session Escalation Cascade</strong></td><td>Cascade</td><td><span class="chip chip-good">Winner (#1 Utopia)</span></td><td>Price-Cascade ranks #1 overall (0.2791); shipped Session-Cascade saves 75.2% vs Always-Frontier ($23.40 vs $94.37) at statistically indistinguishable pass rate (97.24% vs 95.03%, overlapping 95% CIs).</td></tr><tr data-cls="class-a"><td class="num">2</td><td><strong>Zero-Scan Passive Wire-Payload Introspection (&lt;1 ms)</strong></td><td>Class A</td><td><span class="chip chip-warn">Best Static (0.571)</span></td><td>Pure request metadata (length, code blocks, tracebacks, file mentions) reaches 0.571 LORO AUROC at &lt;1 ms with zero filesystem I/O — still far below the 0.76+ deferral bar.</td></tr><tr data-cls="class-a"><td class="num">3</td><td><strong>Fused Multi-Signal Tabular Meta-Ranker (Wire + BM25 + AST + Git + Dense)</strong></td><td>Class A</td><td><span class="chip chip-bad">Falsified (Null)</span></td><td>Even after clean localization (79.8% Recall@5, 99.0% src/lib AST resolution), fused A5_v2 peaks at 0.549 and hybrid A5_v2+E1 RF reaches 0.600 (inside 23-spec null p95 = 0.636).</td></tr><tr data-cls="class-a"><td class="num">4</td><td><strong>Lexical + Symbol-Index Retrieval &amp; QPP Uncertainty (BM25 / Tantivy)</strong></td><td>Class A</td><td><span class="chip chip-bad">Falsified (Null)</span></td><td>Clean non-test BM25 achieves 79.8% R@5 / 88.0% R@10, yet standalone query-performance-prediction features peak at 0.501 LORO AUROC (chance).</td></tr><tr data-cls="class-a"><td class="num">5</td><td><strong>AST / Import / Call-Graph &amp; Personalized PageRank Blast-Radius</strong></td><td>Class A</td><td><span class="chip chip-bad">Falsified (Null)</span></td><td>True src/lib import-graph resolution (98.4%–100% across 12 repos) peaks at 0.567 LORO Ridge — no lift over passive wire metadata (0.571).</td></tr><tr data-cls="class-a"><td class="num">6</td><td><strong>Evolutionary VCS &amp; Behavioral Access Mining (Git Churn / Co-Change)</strong></td><td>Class A</td><td><span class="chip chip-bad">Falsified (Null)</span></td><td>Clean --no-merges git history (-n 1000, rename-aware) peaks at 0.562 non-transductive RF LORO AUROC (inside repo-aware null).</td></tr><tr data-cls="class-a class-b"><td class="num">7</td><td><strong>Two-Stage Candidate-Only Dense Code RAG (Code Embeddings)</strong></td><td>Class A / B</td><td><span class="chip chip-bad">Falsified (Null)</span></td><td>Top-3 clean function chunks scored with jina-code peak at 0.566 LORO RF (inside null) despite 39.4% gold-hunk capture inside 4K-char windows.</td></tr><tr data-cls="class-b"><td class="num">8</td><td><strong>Lightweight Agentic Scout + Advisory Localization Handoff</strong></td><td>Class B</td><td><span class="chip chip-warn">Quarantined Pilot</span></td><td>20-task live pilot invalidated by upstream model alias rerouting, open-internet container leakage, and 1-task winnable ceiling; requires isolated rerun with gold-oracle control.</td></tr><tr data-cls="class-a"><td class="num">9</td><td><strong>Polyglot Build-System Target DAGs &amp; Dynamic Coverage (Bazel / Ekstazi)</strong></td><td>Class A</td><td><span class="chip chip-accent">Untested (No Build Graph)</span></td><td>Requires compiled build-graph and test-coverage artifacts absent from static Python SWE-bench snapshots; promising only in Bazel/Buck monorepos.</td></tr><tr data-cls="class-a"><td class="num">10</td><td><strong>Structured DB Schema Linking, Column Lineage &amp; IaC Graphs</strong></td><td>Class A</td><td><span class="chip chip-accent">Enterprise Transfer</span></td><td>Relevant when routing SQL/analytics or Terraform workloads over explicit dependency graphs; no public multi-tier routing benchmark yet.</td></tr><tr data-cls="class-a"><td class="num">11</td><td><strong>Asymmetric Learned Sparse Retrieval (Inference-Free SPLADE)</strong></td><td>Class A</td><td><span class="chip chip-muted">Excluded (CPU Budget)</span></td><td>Offline neural document expansion exceeds local CPU indexing budget for a lightweight developer proxy.</td></tr><tr data-cls="class-a class-b"><td class="num">12</td><td><strong>Late Interaction Multi-Vector Retrieval (ColBERTv2 / PLAID)</strong></td><td>Class A / B</td><td><span class="chip chip-muted">Excluded (CPU / RAM)</span></td><td>100+ ms CPU search latency plus multi-GB token-level index footprint violates local proxy constraints.</td></tr><tr data-cls="class-a"><td class="num">13</td><td><strong>Industrial Deep RecSys &amp; Cross-Encoders (DLRM / DCNv2)</strong></td><td>Class A</td><td><span class="chip chip-muted">Pattern Only</span></td><td>Requires millions of labeled interactions; multi-stage funnel architecture adopted while neural interaction weights were rejected.</td></tr><tr data-cls="class-b"><td class="num">14</td><td><strong>Brute-Force Long-Context Stuffing + KV Prefix Caching</strong></td><td>Class B</td><td><span class="chip chip-muted">Excluded (Economics)</span></td><td>Long-context attention degrades past 32K tokens and destroys cheap-tier unit economics.</td></tr><tr data-cls="class-c"><td class="num">15</td><td><strong>Generative Retrieval (DSI) &amp; Parametric Repo Memory (Repo-LoRA)</strong></td><td>Class C</td><td><span class="chip chip-muted">Out of Scope</span></td><td>Requires model-weight ownership and custom serving — incompatible with a black-box HTTP API router.</td></tr></tbody>
+              </table>
+              <p id="tax-emp" hidden style="padding:1rem;color:var(--muted)">No approaches match the active filter.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="view-sec" data-view-id="glossary" data-report-role="evidence" aria-label="Glossary and Limits">
+          <div class="panel">
+            <h2>Definitions, Traceability &amp; Coverage Disclosures</h2>
+            <p>Every strategy metric on this page is derived directly from Shunt's committed 181-task routing summary (<code>benchmark/routing/reports/strategy_summary.csv</code>) and its 500-task static scanner evaluation.</p>
+            <div class="bento-2" style="margin-bottom:1rem">
+              <div>
+                <h3>Claims &amp; Sources</h3>
+                <ul>
+                  <li data-report-kind="claim" data-report-id="claim-1"><strong>claim-1:</strong> Zero-ML <code>Price-Cascade</code> ranks #1 under Quality-First Constrained Utopia-Distance (<code>0.2791</code>); shipped <code>Session-Cascade</code> saves 75.2% vs <code>Always-Frontier</code> at statistically indistinguishable pass rate (97.24% vs 95.03%, overlapping 95% CIs) (<a href="#ev-1">ev-1</a>).</li>
+                  <li data-report-kind="claim" data-report-id="claim-2"><strong>claim-2:</strong> No configurable strategy holds all 6 Pareto frontiers simultaneously; optimal choice shifts by operator priority regime (<a href="#ev-2">ev-2</a>).</li>
+                  <li data-report-kind="claim" data-report-id="claim-3"><strong>claim-3:</strong> Static turn-1 codebase scanning clears 0/23 specs above the repo-aware null on 500 SWE-bench Verified tasks despite 79.8% BM25 Recall@5 (<a href="#ev-3">ev-3</a>).</li>
+                  <li id="ev-1" data-report-kind="evidence" data-report-id="ev-1"><strong>ev-1</strong> (<a href="#src-1">src-1</a>): 181-task strategy summary and Utopia decomposition (<a href="#fig-3">Figure 3</a>, <a href="#tbl-1">Table 1</a>).</li>
+                  <li id="ev-2" data-report-kind="evidence" data-report-id="ev-2"><strong>ev-2</strong> (<a href="#src-1">src-1</a>): 6-axis Pareto membership and 4-regime rank bump chart (<a href="#fig-1">Figure 1</a>, <a href="#fig-4">Figure 4</a>).</li>
+                  <li id="ev-3" data-report-kind="evidence" data-report-id="ev-3"><strong>ev-3</strong> (<a href="#src-2">src-2</a>): 500-task leave-one-repo-out static scanner evaluation (<a href="#fig-6">Figure 6</a>, <a href="#tbl-3">Table 3</a>).</li>
+                  <li id="src-1" data-report-kind="source" data-report-id="src-1"><strong>src-1</strong> [metric-table]: Committed <code>benchmark/routing/reports/strategy_summary.csv</code> (181 scored SWE-bench Verified tasks).</li>
+                  <li id="src-2" data-report-kind="source" data-report-id="src-2"><strong>src-2</strong> [evaluation-json]: 500-task SWE-bench Verified static codebase feature &amp; headroom evaluation.</li>
+                </ul>
+              </div>
+              <div class="notice" data-report-role="limitations" style="margin-top:0">
+                <h3>Explicit Omissions &amp; Coverage Boundaries</h3>
+                <ul>
+                  <li data-report-kind="omission" data-report-id="omit-1"><strong>Wall-clock latency:</strong> Not measured in this corpus; countable proxies (<code>CallsPerTask</code>, <code>OutTokPerTask</code>, <code>sessions_p95</code>) are reported instead.</li>
+                  <li data-report-kind="omission" data-report-id="omit-2"><strong>Partial coverage on Always-Frontier:</strong> <code>counted_n = 94/181</code> (87 imputed passes). At its measured-only 90.4% pass rate it drops from #3 to #7 overall while <code>Price-Cascade</code> stays #1.</li>
+                  <li data-report-kind="omission" data-report-id="omit-3"><strong>Two cost models:</strong> Corpus spend uses cache-aware totals (<code>TotalCost_cacheaware</code>), while per-task <code>cost_p95</code> and <code>cost_cv</code> use naive per-task bills.</li>
+                  <li data-report-kind="omission" data-report-id="omit-4"><strong>Imputed-corpus &amp; offline replay asymmetry:</strong> On the 74 fully-measured (unimputed) tasks the <code>Session-Cascade</code> saving shrinks from 75.2% to ~24% ($28.76 vs $37.63), and cascade rows are offline fresh-tree best-of-N replays whereas <code>Always-Frontier</code> is single-shot.</li>
+                </ul>
+              </div>
+            </div>
+            <div data-report-component="glossary">
+              <h3>Glossary (Readable Without JavaScript)</h3>
+              <dl class="gloss-grid"><div class="g-card" id="glossary-utopia-distance" data-report-glossary="utopia-distance"><dt>Constrained Utopia-Distance</dt><dd>Weighted min-max normalized shortfall (over the 11 committed non-oracle strategies) from the ideal point z* across four grouped objective dimensions (quality with convex floor 0.50 × excess^1.5 below Q_max − 3pp = 94.24%, log10 cost, latency proxies, tail risk). Lower is closer to ideal.</dd></div><div class="g-card" id="glossary-pareto-frontier" data-report-glossary="pareto-frontier"><dt>Pareto Frontier (6 Dimensions)</dt><dd>Set of undominated configurable strategies on each (AvgPerf%, minimized-axis) plane across cache-aware cost, counted provider calls, counted output tokens, p95 sessions, naive p95 cost, and naive cost CV.</dd></div><div class="g-card" id="glossary-naive-p-distance" data-report-glossary="naive-p-distance"><dt>Signed Naive-P Distance</dt><dd>Weighted Euclidean distance to the 6 live 2D Pareto polylines (0.00 when undominated). Shown as a diagnostic contrast because it awards 0.00 to Always-Cheap on 3/6 axes despite a 22.1pp quality drop.</dd></div><div class="g-card" id="glossary-session-cascade" data-report-glossary="session-cascade"><dt>Session-Cascade (Shipped Default)</dt><dd>router.strategy: session_cascade. Starts every session on the cheapest model and climbs reasoning effort then model rank at session boundaries after verified test failures. Cache-safe by construction.</dd></div><div class="g-card" id="glossary-price-cascade" data-report-glossary="price-cascade"><dt>Price-Cascade (Blocked Bound)</dt><dd>Tries models cheapest-first and stops on the first passing patch mid-task. Ranks #1 overall under Quality-First Utopia-Distance (0.2791) but is blocked at boot because mid-task model switches break prompt caching.</dd></div><div class="g-card" id="glossary-partial-coverage" data-report-glossary="partial-coverage"><dt>Always-Frontier Partial Coverage (n = 94*)</dt><dd>Always-Frontier&#x27;s provider calls and output tokens are counted over 94 of 181 scored tasks (87 imputed passes). Under measured-only pass rate (90.4%), Always-Frontier drops below the quality floor (#3 → #7 overall) while Price-Cascade stays #1.</dd></div></dl>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <strong>Shunt Strategy Explorer</strong> · Single-file offline HTML · No remote fonts, CDNs, or telemetry · See <a href="https://kookas.github.io/shunt/choosing-a-strategy/" data-local-href="../../choosing-a-strategy/">Choosing a Strategy</a> and <a href="https://kookas.github.io/shunt/routing/" data-local-href="../../routing/">The Routing Model</a> for canonical figure proofs.
+      </footer>
+    </div>
+  </div>
+
+  <script id="report-metadata" type="application/json">{
+  "schema_version": "1",
+  "profile": "default",
+  "packaging": "single-file",
+  "components": [
+    "glossary",
+    "filter",
+    "instrument"
+  ],
+  "accounting": {
+    "claims": 3,
+    "evidence": 3,
+    "requirements": 0,
+    "omissions": 4,
+    "sources": 2
+  },
+  "contracts": {
+    "required_roles": [
+      "report",
+      "outcome",
+      "evidence",
+      "limitations"
+    ],
+    "required_kinds": [
+      "claim",
+      "evidence",
+      "omission",
+      "source",
+      "derivation",
+      "term"
+    ],
+    "required_components": [
+      "glossary",
+      "filter",
+      "instrument"
+    ]
+  }
+}</script>
+  <script id="report-data" type="application/json">{
+  "claims": [
+    {
+      "id": "claim-1",
+      "status": "confirmed",
+      "evidence_ids": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "claim-2",
+      "status": "confirmed",
+      "evidence_ids": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "claim-3",
+      "status": "confirmed",
+      "evidence_ids": [
+        "ev-3"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "source_id": "src-1"
+    },
+    {
+      "id": "ev-2",
+      "source_id": "src-1"
+    },
+    {
+      "id": "ev-3",
+      "source_id": "src-2"
+    }
+  ],
+  "requirements": [],
+  "omissions": [
+    {
+      "id": "omit-1"
+    },
+    {
+      "id": "omit-2"
+    },
+    {
+      "id": "omit-3"
+    },
+    {
+      "id": "omit-4"
+    }
+  ],
+  "sources": [
+    {
+      "id": "src-1",
+      "kind": "metric-table",
+      "origin": "committed-benchmark"
+    },
+    {
+      "id": "src-2",
+      "kind": "evaluation-json",
+      "origin": "offline-repro"
+    }
+  ],
+  "nodes": [],
+  "edges": []
+}</script>
+  <script id="explorer-data" type="application/json">{
+  "utopia_strategies": [
+    {
+      "name": "Price-Cascade",
+      "full": "Price-Cascade",
+      "cls": "blocked",
+      "perf": 97.24,
+      "cost": 22.2694,
+      "sQ": 0.0,
+      "sC": 0.6526,
+      "sL": 0.5846,
+      "sT": 0.5728,
+      "naiveRk": 1
+    },
+    {
+      "name": "kNN-sem-casc (w/in)",
+      "full": "kNN-semantic-cascade (within-task)",
+      "cls": "blocked",
+      "perf": 97.24,
+      "cost": 25.4715,
+      "sQ": 0.0,
+      "sC": 0.685,
+      "sL": 0.5583,
+      "sT": 0.5708,
+      "naiveRk": 2
+    },
+    {
+      "name": "Always-Frontier*",
+      "full": "Always-Frontier",
+      "cls": "live",
+      "perf": 95.03,
+      "cost": 94.3701,
+      "sQ": 0.0714,
+      "sC": 1.0,
+      "sL": 0.2309,
+      "sT": 0.4372,
+      "naiveRk": 7
+    },
+    {
+      "name": "Session-Cascade",
+      "full": "Session-Cascade",
+      "cls": "live",
+      "perf": 97.24,
+      "cost": 23.4019,
+      "sQ": 0.0,
+      "sC": 0.6646,
+      "sL": 1.0,
+      "sT": 0.9993,
+      "naiveRk": 4
+    },
+    {
+      "name": "kNN-sem-cascade",
+      "full": "kNN-semantic-cascade",
+      "cls": "live",
+      "perf": 97.24,
+      "cost": 26.8784,
+      "sQ": 0.0,
+      "sC": 0.6979,
+      "sL": 0.9336,
+      "sT": 0.9993,
+      "naiveRk": 3
+    },
+    {
+      "name": "Diff-Band-cascade",
+      "full": "Difficulty-Band-cascade",
+      "cls": "blocked",
+      "perf": 97.24,
+      "cost": 23.6972,
+      "sQ": 0.0,
+      "sC": 0.6676,
+      "sL": 1.0,
+      "sT": 1.0,
+      "naiveRk": 5
+    },
+    {
+      "name": "kNN-diff-cascade",
+      "full": "kNN-difficulty-cascade",
+      "cls": "blocked",
+      "perf": 97.24,
+      "cost": 23.6972,
+      "sQ": 0.0,
+      "sC": 0.6676,
+      "sL": 1.0,
+      "sT": 1.0,
+      "naiveRk": 6
+    },
+    {
+      "name": "Always-Cheap",
+      "full": "Always-Cheap",
+      "cls": "live",
+      "perf": 75.14,
+      "cost": 1.477,
+      "sQ": 0.9969,
+      "sC": 0.0,
+      "sL": 0.2089,
+      "sT": 0.0,
+      "naiveRk": 9
+    },
+    {
+      "name": "kNN-difficulty",
+      "full": "kNN-difficulty",
+      "cls": "control",
+      "perf": 75.14,
+      "cost": 1.7724,
+      "sQ": 0.9969,
+      "sC": 0.0439,
+      "sL": 0.2089,
+      "sT": 0.001,
+      "naiveRk": 10
+    },
+    {
+      "name": "kNN-semantic",
+      "full": "kNN-semantic",
+      "cls": "control",
+      "perf": 76.8,
+      "cost": 5.7042,
+      "sQ": 0.9072,
+      "sC": 0.325,
+      "sL": 0.2191,
+      "sT": 0.052,
+      "naiveRk": 8
+    },
+    {
+      "name": "kNN-sem-tier",
+      "full": "kNN-semantic-tier",
+      "cls": "blocked",
+      "perf": 66.3,
+      "cost": 7.8447,
+      "sQ": 1.5,
+      "sC": 0.4017,
+      "sL": 0.0,
+      "sT": 0.0931,
+      "naiveRk": 11
+    }
+  ]
+}</script>
+  <script>
+    (function () {
+      var root = document.documentElement;
+      root.setAttribute("data-js", "on");
+
+      var themeBtn = document.getElementById("theme-toggle");
+      var savedTheme = null;
+      try { savedTheme = localStorage.getItem("shunt-explorer-theme"); } catch (e) {}
+      if (savedTheme === "light" || savedTheme === "dark") root.setAttribute("data-theme", savedTheme);
+      function syncThemeBtn() {
+        var isLight = root.getAttribute("data-theme") === "light";
+        themeBtn.textContent = isLight ? "Dark Mode" : "Light Mode";
+        themeBtn.setAttribute("aria-pressed", String(isLight));
+      }
+      syncThemeBtn();
+      themeBtn.addEventListener("click", function () {
+        var next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+        root.setAttribute("data-theme", next);
+        try { localStorage.setItem("shunt-explorer-theme", next); } catch (e) {}
+        syncThemeBtn();
+      });
+
+      // Upgrade doc links to relative paths when served from local mkdocs serve / preview HTTP host
+      if (location.protocol === "http:" || location.protocol === "https:") {
+        var isLocal = location.hostname === "127.0.0.1" || location.hostname === "localhost" || location.pathname.indexOf("/assets/reports/") !== -1;
+        if (isLocal) {
+          Array.prototype.slice.call(document.querySelectorAll("a[data-local-href]")).forEach(function (a) {
+            a.setAttribute("href", a.getAttribute("data-local-href"));
+          });
+        }
+      }
+
+      var pinBtn = document.getElementById("rail-pin");
+      var pinLbl = document.getElementById("rail-pin-lbl");
+      pinBtn.addEventListener("click", function (ev) {
+        var pinned = root.classList.toggle("rail-pinned");
+        pinBtn.setAttribute("aria-pressed", String(pinned));
+        pinLbl.textContent = pinned ? "Unpin Sidebar" : "Pin Sidebar";
+        if (ev.detail > 0) pinBtn.blur();
+      });
+
+      var navBtns = Array.prototype.slice.call(document.querySelectorAll(".nav-btn[data-view]"));
+      var secs = Array.prototype.slice.call(document.querySelectorAll(".view-sec[data-view-id]"));
+      function setView(v) {
+        navBtns.forEach(function (b) {
+          if (b.dataset.view === v) b.setAttribute("aria-current", "page");
+          else b.removeAttribute("aria-current");
+        });
+        secs.forEach(function (s) {
+          s.dataset.viewHidden = (v === "all" || s.dataset.viewId === v) ? "false" : "true";
+        });
+      }
+      navBtns.forEach(function (b) {
+        b.addEventListener("click", function (ev) {
+          setView(b.dataset.view);
+          if (ev.detail > 0) b.blur();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+      setView("all");
+
+      // Cross-tab anchor & glossary term navigation (reveal hidden view before scrolling)
+      function revealTarget(id) {
+        var target = id ? document.getElementById(id) : null;
+        if (!target) return;
+        var parentSec = target.closest(".view-sec[data-view-id]");
+        if (parentSec && parentSec.dataset.viewHidden === "true") {
+          setView(parentSec.dataset.viewId || "all");
+        }
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      document.addEventListener("click", function (ev) {
+        var a = ev.target.closest('a[href^="#"]');
+        if (a) {
+          var id = a.getAttribute("href").slice(1);
+          var target = id ? document.getElementById(id) : null;
+          if (target && target.closest('.view-sec[data-view-hidden="true"]')) {
+            ev.preventDefault();
+            revealTarget(id);
+            if (window.history && window.history.replaceState) window.history.replaceState(null, "", "#" + id);
+          }
+        }
+        var termBtn = ev.target.closest("button.term[aria-describedby]");
+        if (termBtn) revealTarget(termBtn.getAttribute("aria-describedby"));
+      });
+      window.addEventListener("hashchange", function () { revealTarget(location.hash.slice(1)); });
+
+      // Interactive Constrained Utopia-Distance Weight Explorer
+      var payload = JSON.parse(document.getElementById("explorer-data").textContent).utopia_strategies;
+      var slQ = document.getElementById("sl-q");
+      var slC = document.getElementById("sl-c");
+      var slL = document.getElementById("sl-l");
+      var slT = document.getElementById("sl-t");
+      var vQ = document.getElementById("val-q");
+      var vC = document.getElementById("val-c");
+      var vL = document.getElementById("val-l");
+      var vT = document.getElementById("val-t");
+      var outSum = document.getElementById("utopia-live-summary");
+      var outList = document.getElementById("utopia-live-list");
+      var presets = Array.prototype.slice.call(document.querySelectorAll("[data-preset]"));
+
+      function parseClamp(raw, lo, hi, fallback) {
+        if (raw === null || raw === "") return fallback;
+        var n = Number(raw);
+        return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+      }
+      function syncPresetButtons() {
+        var cur = [slQ.value, slC.value, slL.value, slT.value].join(",");
+        presets.forEach(function (b) {
+          b.setAttribute("aria-pressed", String(b.dataset.preset === cur));
+        });
+      }
+
+      // Read initial weights from URL query params (preserving 0 cleanly)
+      var sp = new URLSearchParams(window.location.search);
+      if (sp.has("q") && sp.has("c") && sp.has("l") && sp.has("t")) {
+        slQ.value = String(parseClamp(sp.get("q"), 5, 85, 55));
+        slC.value = String(parseClamp(sp.get("c"), 5, 85, 25));
+        slL.value = String(parseClamp(sp.get("l"), 0, 70, 12));
+        slT.value = String(parseClamp(sp.get("t"), 0, 50, 8));
+      }
+      syncPresetButtons();
+
+      function renderUtopia(syncUrl) {
+        var rq = Number(slQ.value), rc = Number(slC.value), rl = Number(slL.value), rt = Number(slT.value);
+        var sum = Math.max(1, rq + rc + rl + rt);
+        var wq = rq / sum, wc = rc / sum, wl = rl / sum, wt = rt / sum;
+        vQ.textContent = Math.round(wq * 100) + "%";
+        vC.textContent = Math.round(wc * 100) + "%";
+        vL.textContent = Math.round(wl * 100) + "%";
+        vT.textContent = Math.round(wt * 100) + "%";
+
+        var ranked = payload.map(function (s) {
+          var pq = wq * s.sQ, pc = wc * s.sC, pl = wl * s.sL, pt = wt * s.sT;
+          return { s: s, pq: pq, pc: pc, pl: pl, pt: pt, tot: pq + pc + pl + pt };
+        }).sort(function (a, b) { return a.tot - b.tot || a.s.full.localeCompare(b.s.full); });
+
+        var bestLive = ranked.find(function (x) { return x.s.cls === "live"; });
+        outSum.textContent = "#1 Overall: " + ranked[0].s.name + " [" + ranked[0].s.cls + "] (d=" + ranked[0].tot.toFixed(4) + ")  ·  #1 Live: " + (bestLive ? bestLive.s.name + " (d=" + bestLive.tot.toFixed(4) + ")" : "n/a");
+
+        var maxD = Math.max(0.01, ranked[ranked.length - 1].tot);
+        outList.innerHTML = ranked.map(function (x, i) {
+          var pct = function (v) { return ((v / maxD) * 100).toFixed(1) + "%"; };
+          var tag = x.s.cls === "live" ? " <b>[live]</b>" : " <span class='sub-meta'>[" + x.s.cls + "]</span>";
+          return '<div class="u-row">'
+            + '<div>#' + (i + 1) + ' ' + x.s.name + tag + '</div>'
+            + '<div class="u-track" title="Q=' + x.pq.toFixed(3) + ' C=' + x.pc.toFixed(3) + ' L=' + x.pl.toFixed(3) + ' T=' + x.pt.toFixed(3) + '">'
+            + '<span class="seg-q" style="width:' + pct(x.pq) + '"></span>'
+            + '<span class="seg-c" style="width:' + pct(x.pc) + '"></span>'
+            + '<span class="seg-l" style="width:' + pct(x.pl) + '"></span>'
+            + '<span class="seg-t" style="width:' + pct(x.pt) + '"></span>'
+            + '</div>'
+            + '<div class="u-score">' + x.tot.toFixed(4) + '</div>'
+            + '</div>';
+        }).join("");
+
+        if (syncUrl && window.history && window.history.replaceState) {
+          var url = new URL(window.location.href);
+          url.searchParams.set("q", String(rq));
+          url.searchParams.set("c", String(rc));
+          url.searchParams.set("l", String(rl));
+          url.searchParams.set("t", String(rt));
+          window.history.replaceState(null, "", url.toString());
+        }
+      }
+
+      [slQ, slC, slL, slT].forEach(function (el) {
+        el.addEventListener("input", function () {
+          presets.forEach(function (p) { p.setAttribute("aria-pressed", "false"); });
+          renderUtopia(true);
+        });
+      });
+      presets.forEach(function (p) {
+        p.addEventListener("click", function () {
+          var parts = p.dataset.preset.split(",");
+          slQ.value = parts[0]; slC.value = parts[1]; slL.value = parts[2]; slT.value = parts[3];
+          presets.forEach(function (b) { b.setAttribute("aria-pressed", String(b === p)); });
+          renderUtopia(true);
+        });
+      });
+      renderUtopia(false);
+
+      // Filterable 15-Approach Taxonomy Table
+      var taxQ = document.getElementById("tax-q");
+      var taxC = document.getElementById("tax-c");
+      var taxRst = document.getElementById("tax-rst");
+      var taxCnt = document.getElementById("tax-cnt");
+      var taxEmp = document.getElementById("tax-emp");
+      var taxRows = Array.prototype.slice.call(document.querySelectorAll("#tbl-4 tbody tr"));
+      function filterTax() {
+        var q = taxQ.value.trim().toLowerCase();
+        var c = taxC.value;
+        var shown = 0;
+        taxRows.forEach(function (r) {
+          var okC = (c === "all") || ((r.dataset.cls || "").indexOf(c) !== -1);
+          var okQ = !q || r.textContent.toLowerCase().indexOf(q) !== -1;
+          var vis = okC && okQ;
+          r.hidden = !vis;
+          if (vis) shown++;
+        });
+        taxCnt.textContent = shown + " / " + taxRows.length + " shown";
+        taxEmp.hidden = shown > 0;
+      }
+      taxQ.addEventListener("input", filterTax);
+      taxC.addEventListener("change", filterTax);
+      taxRst.addEventListener("click", function () { taxQ.value = ""; taxC.value = "all"; filterTax(); });
+      filterTax();
+    })();
+  </script>
+</body>
+</html>

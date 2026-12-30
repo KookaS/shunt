@@ -765,7 +765,7 @@ from easy ones off the prompt embedding came out near chance — and that result
 measured while the strategies embedded the short `description` label rather than
 the task's `problem_statement`, so it was pending re-measurement. The manifest has
 since been rebuilt with the real statements (2026-08-05), and the re-measured
-numbers fell: kNN-semantic 77.72% is inside noise of Always-Cheap — a settled null,
+numbers fell: kNN-semantic 76.80% is inside noise of Always-Cheap — a settled null,
 not a coverage gap ([Results](results.md#routing-results)). The router is wired into
 the live proxy (it decides the first turn), outcomes are recorded automatically at
 session close (via off-wire test re-execution when configured), and the learning

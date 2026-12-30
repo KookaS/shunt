@@ -46,6 +46,7 @@ from benchmark.routing.figures import oracle_gap as fig_oracle
 from benchmark.routing.figures import pareto_dimensions as fig_pareto_dims
 from benchmark.routing.figures import task_difficulty as fig_difficulty
 from benchmark.routing.figures import universe as fig_universe
+from benchmark.routing.figures import utopia_ranking as fig_utopia_ranking
 from benchmark.routing.impute import ImputedMatrix
 from benchmark.routing.metrics import _reward, compute_cost_decomposition
 from benchmark.routing.plot_style import RawResults, row_real_cost, usd
@@ -1310,6 +1311,7 @@ def main(config_path: str = "benchmark/benchmark.yaml") -> None:
     _step("Ladder rungs", fig_ladder.render(ctx) or "skipped (no priced target)")
     _step("Cost/quality", fig_frontier.render(ctx) or "skipped (no cost)")
     _step("Pareto dimensions", fig_pareto_dims.render(ctx) or "skipped (no live row)")
+    _step("Utopia ranking", fig_utopia_ranking.render(ctx) or "skipped (too few rows)")
     _step("Model validity", fig_validity.render(ctx) or "skipped (no evidenced model)")
     _step("Model relevance", fig_relevance.render(ctx) or "skipped (no evidenced model)")
     _step("Universe coverage", fig_universe.render_coverage(ctx) or "skipped (no evidenced model)")

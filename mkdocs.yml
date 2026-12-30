@@ -11,6 +11,9 @@ copyright: Apache-2.0
 
 docs_dir: docs
 
+extra_css:
+  - stylesheets/extra.css
+
 theme:
   name: material
   features:
@@ -36,6 +39,7 @@ theme:
 nav:
   - Home: index.md
   - Architecture: architecture.md
+  - Choosing a strategy: choosing-a-strategy.md
   - Configuration: configuration.md
   - Feedback: feedback.md
   - The routing model: routing.md
