@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import os
 import subprocess
 import sys
@@ -784,10 +785,11 @@ class _LiveContext:
     # management. None for a direct/library caller, which keeps every call offline (no docker
     # preflight, no registry lookup) — the CLI entrypoints always supply one.
     capacity: CapacityHandle | None = None
-    # Optional prompt context-injector specifier ('none' or 'json:<path>') and artifact isolation
-    # flag passed through to infer.run_live_cell for isolated prompt-augmentation pilots.
-    context_injector: str | None = None
+    # Optional validated Class B context injector snapshot and artifact isolation state passed
+    # through to infer.run_live_cell for isolated prompt-augmentation pilots.
+    context_injector: infer.ContextInjectorArg = None
     isolate_artifacts: bool = False
+    isolation_tag: str | None = None
 
 
 class RunAbortError(RuntimeError):
@@ -1029,12 +1031,13 @@ def _run_one_cell(
     try:
         ctx_injector = getattr(ctx, "context_injector", None)
         ctx_isolate = bool(getattr(ctx, "isolate_artifacts", False))
+        ctx_iso_tag = getattr(ctx, "isolation_tag", None) or ("isolated" if ctx_isolate else None)
         ctx_digest = infer.context_injector_digest(ctx_injector)
-        run_id = (
-            f"live-{cid}-{model}-{arm}-ctx-{ctx_digest}"
-            if ctx_digest is not None
-            else f"live-{cid}-{model}-{arm}"
-        )
+        run_id = f"live-{cid}-{model}-{arm}"
+        if ctx_iso_tag is not None:
+            run_id = f"{run_id}-iso-{ctx_iso_tag}"
+        if ctx_digest is not None:
+            run_id = f"{run_id}-ctx-{ctx_digest}"
         outcome = (
             infer.run_live_cell(
                 cid,
@@ -1046,6 +1049,7 @@ def _run_one_cell(
                 step_limit=ctx.step_limit,
                 context_injector=ctx_injector,
                 isolate_artifacts=ctx_isolate,
+                isolation_tag=ctx_iso_tag,
             )
             if (ctx_injector is not None or ctx_isolate)
             else infer.run_live_cell(
@@ -1445,6 +1449,15 @@ def _run_cells_parallel(
     return rows
 
 
+def _isolation_tag(results_path: Path | None, isolate_artifacts: bool) -> str | None:
+    """Stable short isolation tag for pilot outputs so isolated controls never collide on IDs."""
+    if not isolate_artifacts:
+        return None
+    if results_path is None:
+        return "isolated"
+    return hashlib.sha256(str(results_path.resolve()).encode("utf-8")).hexdigest()[:12]
+
+
 def _live_context(
     hashes: dict[str, str],
     versions: dict[str, str],
@@ -1454,8 +1467,9 @@ def _live_context(
     step_limit: int,
     free_collection_models: frozenset[str] = frozenset(),
     capacity: CapacityHandle | None = None,
-    context_injector: str | None = None,
+    context_injector: infer.ContextInjectorArg = None,
     isolate_artifacts: bool = False,
+    isolation_tag: str | None = None,
 ) -> _LiveContext:
     """Assemble the read-only shared inputs for one batch of live cells."""
     return _LiveContext(
@@ -1471,6 +1485,7 @@ def _live_context(
         capacity=capacity,
         context_injector=context_injector,
         isolate_artifacts=isolate_artifacts,
+        isolation_tag=isolation_tag,
     )
 
 
@@ -1497,7 +1512,7 @@ def run_live_cells(
     campaign: campaign_scheduler.CampaignRun | None = None,
     resources: ResourceConfig | None = None,
     memory: MemoryConfig | None = None,
-    context_injector: str | None = None,
+    context_injector: infer.ContextInjectorArg = None,
     isolate_artifacts: bool = False,
 ) -> list[dict]:
     """Delegate each (challenge, model, arm) cell to the real SWE-bench harness executor.
@@ -1539,6 +1554,12 @@ def run_live_cells(
     # it to the write-time wall so a billed free lane trips FREE_LANE_BILLED, while a plain
     # read of results.csv carries no provenance and never treats `-explabs` history as free.
     free_collection_models = frozenset(m for _, m, _ in cells if _is_free_lane(m))
+    # Validate & snapshot any Class B context injector once up front (fail closed before workers).
+    loaded_injector = infer.load_context_injector(context_injector)
+    if loaded_injector is not None:
+        for cid, _, _ in cells:
+            infer.resolve_context_brief(cid, loaded_injector)
+    iso_tag = _isolation_tag(results_path, isolate_artifacts)
     # Persist each completed cell through merge_rows (history-log supersession +
     # key-upsert + atomic write preserved); None ⇒ old in-memory-only behaviour.
     checkpoint = (
@@ -1555,8 +1576,9 @@ def run_live_cells(
             timeout,
             step_limit,
             free_collection_models,
-            context_injector=context_injector,
+            context_injector=loaded_injector,
             isolate_artifacts=isolate_artifacts,
+            isolation_tag=iso_tag,
         )
         return _dispatch_live_cells(
             cells,
@@ -1593,8 +1615,9 @@ def run_live_cells(
             step_limit,
             free_collection_models,
             cap,
-            context_injector=context_injector,
+            context_injector=loaded_injector,
             isolate_artifacts=isolate_artifacts,
+            isolation_tag=iso_tag,
         )
         return _dispatch_live_cells(
             cells,
@@ -1693,7 +1716,7 @@ def _run_and_merge(
     campaign: campaign_scheduler.CampaignRun | None = None,
     resources: ResourceConfig | None = None,
     memory: MemoryConfig | None = None,
-    context_injector: str | None = None,
+    context_injector: infer.ContextInjectorArg = None,
     isolate_artifacts: bool = False,
 ) -> int:
     """Run a cell list through the challenge-major executor and upsert results.csv.
@@ -1811,7 +1834,7 @@ def _run_replicates(
     *,
     lanes: lane_scheduler.LaneScheduler | None = None,
     results_path: Path | None = None,
-    context_injector: str | None = None,
+    context_injector: infer.ContextInjectorArg = None,
     isolate_artifacts: bool = False,
 ) -> int:
     """Collect the extra observations (reps 1..R-1) under mode='replicate'; 0 when disabled."""
@@ -1896,8 +1919,16 @@ def _write_raw_rows(rows: dict[_RowKey, dict], path: Path) -> None:
 def _history_path(results_path: Path) -> Path:
     """Append-only supersession log, gitignored under routing/artifacts/ (beside
     results.csv — NOT benchmark/artifacts/, which is not gitignored).
+
+    Isolated pilot outputs (any filename other than ``results.csv``) write to their own
+    ``<stem>_history.csv`` ledger so they never append into committed ``results_history.csv``.
     """
-    return results_path.parent / "artifacts" / "results_history.csv"
+    filename = (
+        "results_history.csv"
+        if results_path.name == "results.csv"
+        else f"{results_path.stem}_history.csv"
+    )
+    return results_path.parent / "artifacts" / filename
 
 
 def _row_differs(old: dict, new: dict) -> bool:
@@ -2580,6 +2611,16 @@ def _build_lane_scheduler(models: list[str], cache: dict) -> lane_scheduler.Lane
 
 def _run_full(args: argparse.Namespace) -> int:
     """Exhaustive matrix: classify every enabled model x sampled challenge, run+merge when live."""
+    # Validate isolated pilot flags FIRST so bad flags never read the wrong cache or burn probes.
+    try:
+        out_results_path, context_injector, isolate_artifacts = _validate_pilot_isolation_flags(
+            args
+        )
+        loaded_injector = infer.load_context_injector(context_injector)
+    except ValueError as exc:
+        print(f"  REFUSING: {exc}", file=sys.stderr)
+        return 2
+
     matrix = config.load_matrix(config.challenges_path())
     # The configured manifest's `source` names which challenge store + spec module back
     # the run (verified default; the multimodal companion for challenges_multimodal.json).
@@ -2604,7 +2645,7 @@ def _run_full(args: argparse.Namespace) -> int:
     models, multimodal_refusals = _apply_multimodal_gate(source, models)
     for model, reason in multimodal_refusals.items():
         print(f"  REFUSING multimodal cells for {model}: {reason}")
-    cache = config.load_results()
+    cache = config.load_results(out_results_path) if isolate_artifacts else config.load_results()
     tasks = config.sample_tasks(
         sorted(hashes.keys()), seed=config.benchmark_params().get("seed", 42)
     )
@@ -2630,6 +2671,12 @@ def _run_full(args: argparse.Namespace) -> int:
         selected_arms = _restrict_concordance_tasks(
             selected_arms, subset_models, set(config.concordance_subset_challenges())
         )
+    base_prompt_hash = integrity.scaffold_prompt_hash()
+    expected_prompt_hash = (
+        f"{base_prompt_hash}:ctx:{loaded_injector.digest}"
+        if loaded_injector is not None
+        else base_prompt_hash
+    )
     status = classify_cells(
         tasks,
         models,
@@ -2644,7 +2691,7 @@ def _run_full(args: argparse.Namespace) -> int:
         # outcome. The scaffold-derived hashes degrade to "" (no-op) if the scaffold is
         # unimportable; step_limit fires only for step-limit-censored cells.
         step_limit=step_limit,
-        prompt_hash=integrity.scaffold_prompt_hash(),
+        prompt_hash=expected_prompt_hash,
         sampling_hash_map=integrity.sampling_hash_map(models),
         # Owner coverage policy: the collection-only extras skip a challenge their model
         # identity already covers under another channel id (e.g. kimi-k3-explabs skips the
@@ -2721,15 +2768,6 @@ def _run_full(args: argparse.Namespace) -> int:
             )
             return 2
 
-    # Validate isolated pilot flags BEFORE live preflight so bad flags never burn an API probe.
-    try:
-        out_results_path, context_injector, isolate_artifacts = _validate_pilot_isolation_flags(
-            args
-        )
-    except ValueError as exc:
-        print(f"  REFUSING: {exc}", file=sys.stderr)
-        return 2
-
     # Preflight: one real $0 completion proves the key works BEFORE any container starts.
     # Probe the cheapest enabled model when the ladder has one; when the config enables NO
     # models and the run collects `--extra-models` only, probe the first extra instead — its
@@ -2789,7 +2827,7 @@ def _run_full(args: argparse.Namespace) -> int:
                 lanes=scheduler,
                 resources=getattr(args, "resources", None),
                 memory=getattr(args, "memory", None),
-                context_injector=context_injector,
+                context_injector=loaded_injector,
                 isolate_artifacts=isolate_artifacts,
             )
             print(f"  live: wrote {n} cell(s) to {out_results_path}")
@@ -2815,7 +2853,7 @@ def _run_full(args: argparse.Namespace) -> int:
                 campaign=campaign,
                 resources=getattr(args, "resources", None),
                 memory=getattr(args, "memory", None),
-                context_injector=context_injector,
+                context_injector=loaded_injector,
                 isolate_artifacts=isolate_artifacts,
             )
             print(f"  live: wrote {n} cell(s) to {out_results_path}")
@@ -2829,7 +2867,7 @@ def _run_full(args: argparse.Namespace) -> int:
                 step_limit,
                 lanes=scheduler,
                 results_path=out_results_path,
-                context_injector=context_injector,
+                context_injector=loaded_injector,
                 isolate_artifacts=isolate_artifacts,
             )
             matrix = config.load_matrix(config.challenges_path())
@@ -2843,10 +2881,11 @@ def _run_full(args: argparse.Namespace) -> int:
 
     _report_coverage(matrix, tasks)
 
-    if not args.no_summary:
-        refresh_summary(matrix, tasks)
-    if not args.no_plots:
-        regenerate_plots()
+    if not isolate_artifacts:
+        if not args.no_summary:
+            refresh_summary(matrix, tasks)
+        if not args.no_plots:
+            regenerate_plots()
     return 0
 
 

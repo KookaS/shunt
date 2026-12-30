@@ -15,6 +15,7 @@ import os
 import re
 import time
 import types
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeoutError
 from dataclasses import dataclass, field
@@ -240,56 +241,139 @@ class AgentPatch:
     cached_in_tok: int | None = None
 
 
-def validate_context_injector(context_injector: str | None) -> str | None:
-    """Validate an optional Class B prompt context-injector specifier fail-closed.
+_ADVISORY_WRAPPER_VERSION: Final[bytes] = b"advisory-outside-pr-v2"
+_PR_CLOSE_TAG: Final[str] = "</pr_description>"
+_JINJA_ENDRAW_RE: Final[re.Pattern[str]] = re.compile(r"\{%-?\s*endraw\s*-?%\}")
 
-    Accepted values:
-    - ``None`` or ``"none"``: no prompt modification (byte-identical control).
-    - ``"json:<path>"``: path to a valid JSON object mapping ``instance_id -> brief_text``.
+
+@dataclass(frozen=True)
+class LoadedContextInjector:
+    """Immutable validated snapshot of a Class B JSON context injector (no repeated disk reads)."""
+
+    spec: str
+    digest: str
+    briefs: Mapping[str, str]
+
+
+ContextInjectorArg = str | LoadedContextInjector | None
+
+
+def _escape_jinja_raw(text: str) -> str:
+    """Render *text* literally inside a Jinja2 ``{% raw %}`` block without template evaluation."""
+    escaped = _JINJA_ENDRAW_RE.sub(
+        lambda m: "{% endraw %}{{ " + json.dumps(m.group(0)) + " }}{% raw %}",
+        text,
+    )
+    return f"{{% raw %}}{escaped}{{% endraw %}}"
+
+
+def load_context_injector(context_injector: ContextInjectorArg) -> LoadedContextInjector | None:
+    """Validate and snapshot a Class B context injector once ('none'/None -> None, 'json:<path>').
+
+    Fail-closed: converts missing/unreadable/malformed files and non-string or blank brief values
+    into ``ValueError`` before any container or API call starts. Digest is content-addressed over
+    the wrapper version + raw JSON bytes (independent of relative/absolute path spelling).
     """
+    if isinstance(context_injector, LoadedContextInjector):
+        return context_injector
     if context_injector is None or context_injector == "none":
         return None
-    if context_injector.startswith("json:"):
-        raw_path = context_injector[5:].strip()
-        if not raw_path:
-            raise ValueError("context_injector 'json:<path>' requires a non-empty file path")
-        path = Path(raw_path)
-        if not path.is_file():
-            raise ValueError(f"context_injector JSON file not found: {path}")
-        try:
-            mapping = json.loads(path.read_text())
-        except json.JSONDecodeError as exc:
-            raise ValueError(f"context_injector JSON malformed ({path}): {exc}") from exc
-        if not isinstance(mapping, dict):
+    if not isinstance(context_injector, str) or not context_injector.startswith("json:"):
+        raise ValueError(
+            f"unknown context_injector {context_injector!r} (expected 'none' or 'json:<path>')"
+        )
+    raw_path = context_injector[5:].strip()
+    if not raw_path:
+        raise ValueError("context_injector 'json:<path>' requires a non-empty file path")
+    path = Path(raw_path)
+    if not path.is_file():
+        raise ValueError(f"context_injector JSON file not found: {path}")
+    try:
+        raw_bytes = path.read_bytes()
+        text = raw_bytes.decode("utf-8")
+        mapping = json.loads(text)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"context_injector JSON unreadable/malformed ({path}): {exc}") from exc
+    if not isinstance(mapping, dict):
+        raise ValueError(f"context_injector JSON must be an object, got {type(mapping).__name__}")
+    clean_briefs: dict[str, str] = {}
+    for key, val in mapping.items():
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError(f"context_injector JSON key must be a non-empty string, got {key!r}")
+        if not isinstance(val, str) or not val.strip():
             raise ValueError(
-                f"context_injector JSON must be an object, got {type(mapping).__name__}"
+                f"context_injector brief for {key!r} must be a non-empty string, got {val!r}"
             )
-        return context_injector
-    raise ValueError(
-        f"unknown context_injector {context_injector!r} (expected 'none' or 'json:<path>')"
+        clean_briefs[key] = val.strip()
+    digest = hashlib.sha256(b"json\0" + _ADVISORY_WRAPPER_VERSION + b"\0" + raw_bytes).hexdigest()[
+        :12
+    ]
+    return LoadedContextInjector(
+        spec=f"json:{raw_path}",
+        digest=digest,
+        briefs=types.MappingProxyType(clean_briefs),
     )
 
 
-def context_injector_digest(context_injector: str | None) -> str | None:
-    """Stable short SHA-256 digest for an active context injector, or None when inactive."""
-    spec = validate_context_injector(context_injector)
-    if spec is None:
+def validate_context_injector(context_injector: ContextInjectorArg) -> str | None:
+    """Validate a Class B context injector specifier and return its canonical string or None."""
+    loaded = load_context_injector(context_injector)
+    return loaded.spec if loaded is not None else None
+
+
+def context_injector_digest(context_injector: ContextInjectorArg) -> str | None:
+    """Stable short content-addressed SHA-256 digest for an active context injector, or None."""
+    loaded = load_context_injector(context_injector)
+    return loaded.digest if loaded is not None else None
+
+
+def resolve_context_brief(instance_id: str, context_injector: ContextInjectorArg) -> str | None:
+    """Return the validated advisory brief for *instance_id*, failing closed if absent."""
+    loaded = load_context_injector(context_injector)
+    if loaded is None:
         return None
-    raw_bytes = Path(spec[5:].strip()).read_bytes()
-    return hashlib.sha256(spec.encode("utf-8") + b"\0" + raw_bytes).hexdigest()[:12]
+    brief = loaded.briefs.get(instance_id)
+    if brief is None:
+        raise ValueError(
+            f"context_injector {loaded.spec!r} has no brief for instance {instance_id!r}; "
+            "refusing to run an unaugmented control labelled with a :ctx: prompt_hash"
+        )
+    return brief
 
 
-def apply_context_injector(instance: dict[str, Any], context_injector: str | None) -> str:
-    """Return the problem statement with an optional Class B context brief prepended."""
+def format_advisory_hints_block(brief: str, *, jinja_safe: bool = False) -> str:
+    """Wrap *brief* in an explicit non-authoritative advisory block."""
+    body = _escape_jinja_raw(brief.strip()) if jinja_safe else brief.strip()
+    return (
+        '<advisory_codebase_hints note="unverified automated hint, '
+        'NOT part of user PR specification">\n'
+        f"{body}\n"
+        "</advisory_codebase_hints>"
+    )
+
+
+def inject_advisory_hints_into_template(instance_template: str, brief: str) -> str:
+    """Place advisory hints structurally OUTSIDE ``<pr_description>`` in the scaffold template."""
+    if _PR_CLOSE_TAG not in instance_template:
+        raise ValueError(
+            f"scaffold instance_template is missing {_PR_CLOSE_TAG!r}; refusing to inject "
+            "advisory hints inside the PR description"
+        )
+    block = format_advisory_hints_block(brief, jinja_safe=True)
+    return instance_template.replace(_PR_CLOSE_TAG, f"{_PR_CLOSE_TAG}\n\n{block}", 1)
+
+
+def apply_context_injector(instance: dict[str, Any], context_injector: ContextInjectorArg) -> str:
+    """Return the problem statement with an optional advisory block appended (helper/diagnostic).
+
+    Live scaffold invocation injects via ``inject_advisory_hints_into_template`` structurally
+    outside ``<pr_description>`` while keeping ``{{task}}`` strictly equal to ``problem_statement``.
+    """
     statement = str(instance["problem_statement"])
-    spec = validate_context_injector(context_injector)
-    if spec is None:
+    brief = resolve_context_brief(str(instance.get("instance_id") or ""), context_injector)
+    if brief is None:
         return statement
-    mapping = json.loads(Path(spec[5:].strip()).read_text())
-    brief = mapping.get(str(instance.get("instance_id") or ""))
-    if not isinstance(brief, str) or not brief.strip():
-        return statement
-    return f"<localized_context>\n{brief.strip()}\n</localized_context>\n\n{statement}"
+    return f"{statement}\n\n{format_advisory_hints_block(brief)}"
 
 
 def generate_patch_live(
@@ -301,21 +385,22 @@ def generate_patch_live(
     timeout: int = _AGENT_WALL_LIMIT_S,
     step_limit: int = _DEFAULT_STEP_LIMIT,
     cost_limit: float | None = None,
-    context_injector: str | None = None,
+    context_injector: ContextInjectorArg = None,
+    isolation_tag: str | None = None,
 ) -> AgentPatch:
     """Run the fixed agent scaffold on one instance/model/arm to produce a patch.
 
     Gated: raises ``MissingApiKeysError`` without keys (keyless never fabricates);
     scaffold import is lazy so the wiring is unit-testable without it installed.
     """
-    validate_context_injector(context_injector)
+    loaded_injector = load_context_injector(context_injector)
     if not has_api_keys(env) and not _model_key_optional(model):
         # A key_optional provider (an anonymous free lane) is admitted with no key: it answers
         # a keyless request, so gating it here would refuse a lane that needs no credential.
         raise MissingApiKeysError(
             f"live inference for {spec.instance_id}/{model} needs one of {_KEY_ENV}"
         )
-    if context_injector is not None:
+    if loaded_injector is not None or isolation_tag is not None:
         return _invoke_scaffold(
             spec,
             model,
@@ -324,7 +409,8 @@ def generate_patch_live(
             timeout=timeout,
             step_limit=step_limit,
             cost_limit=cost_limit,
-            context_injector=context_injector,
+            context_injector=loaded_injector,
+            isolation_tag=isolation_tag,
         )
     return _invoke_scaffold(
         spec, model, scaffold, arm, timeout=timeout, step_limit=step_limit, cost_limit=cost_limit
@@ -1230,14 +1316,20 @@ def _invoke_scaffold(
     timeout: int = _AGENT_WALL_LIMIT_S,
     step_limit: int = _DEFAULT_STEP_LIMIT,
     cost_limit: float | None = None,
-    context_injector: str | None = None,
+    context_injector: ContextInjectorArg = None,
+    isolation_tag: str | None = None,
 ) -> AgentPatch:
     """Invoke mini-swe-agent (v2) for one instance/model/arm (only reached when keys exist)."""
     from benchmark.escalation.live_capture import make_trajectory_id  # noqa: PLC0415
 
+    loaded_injector = load_context_injector(context_injector)
     instance = _instance_from_spec(spec)
     model_string, model_kwargs = litellm_model_target(model)
     trajectory_id = make_trajectory_id(spec.instance_id, model, arm)
+    if isolation_tag:
+        trajectory_id = f"{trajectory_id}__iso-{isolation_tag}"
+    if loaded_injector is not None:
+        trajectory_id = f"{trajectory_id}__ctx-{loaded_injector.digest}"
     # A resumable saved conversation exists? (config-gated; a graded cell is never re-invoked, so
     # any conversation found here is a partial one.) Resume is attempted, never forced: a
     # reconstruction failure falls back to a clean fresh run at the FULL step budget.
@@ -1261,7 +1353,7 @@ def _invoke_scaffold(
                 step_limit=step_limit,
                 cost_limit=cost_limit,
                 resume=resume,
-                context_injector=context_injector,
+                context_injector=loaded_injector,
             )
         except ResumeFallbackError:
             _LOG.warning(
@@ -1283,7 +1375,7 @@ def _invoke_scaffold_attempt(
     step_limit: int,
     cost_limit: float | None,
     resume: list[dict[str, Any]] | None,
-    context_injector: str | None = None,
+    context_injector: ContextInjectorArg = None,
 ) -> AgentPatch:
     """One full live attempt — continuing *resume* when provided, else a clean fresh start."""
     from minisweagent.agents import get_agent  # noqa: PLC0415
@@ -1334,6 +1426,16 @@ def _invoke_scaffold_attempt(
         key_optional=_model_key_optional(model),
     )
     merged = recursive_merge(default_config, overlay)
+    # Resolve and validate any Class B advisory brief BEFORE creating a container so a missing
+    # or malformed brief fails closed without leaking Docker resources or mutating <pr_description>.
+    advisory_brief = resolve_context_brief(str(instance.get("instance_id") or ""), context_injector)
+    if advisory_brief is not None:
+        agent_cfg = dict(merged.get("agent", {}))
+        base_template = str(agent_cfg.get("instance_template") or "")
+        agent_cfg["instance_template"] = inject_advisory_hints_into_template(
+            base_template, advisory_brief
+        )
+        merged["agent"] = agent_cfg
     # The overlay was built credential-free, but `recursive_merge` merges the scaffold's own
     # default `model_kwargs` UNDER it key-by-key — so the config the scaffold will serialise is
     # re-checked here, after the merge, rather than only before it.
@@ -1350,14 +1452,20 @@ def _invoke_scaffold_attempt(
         raise ResumeFallbackError(
             f"resume reconstruction failed for {trajectory_id}; restarting fresh"
         )
-    model_obj = get_model(config=merged.get("model", {}))
-    _harden_model_retries(model_obj)
-    agent = get_agent(model_obj, env, merged.get("agent", {}), default_type="default")
-    _harden_output_write(agent)
-    recorder = _attach_snapshot_recorder(agent, env)
-    if resume is not None:
-        _seed_resume(agent, resume, format_error_cls=FormatError, interrupt_cls=InterruptAgentFlow)
-    prompt_text = apply_context_injector(instance, context_injector)
+    try:
+        model_obj = get_model(config=merged.get("model", {}))
+        _harden_model_retries(model_obj)
+        agent = get_agent(model_obj, env, merged.get("agent", {}), default_type="default")
+        _harden_output_write(agent)
+        recorder = _attach_snapshot_recorder(agent, env)
+        if resume is not None:
+            _seed_resume(
+                agent, resume, format_error_cls=FormatError, interrupt_cls=InterruptAgentFlow
+            )
+    except Exception:
+        _reap_container(env)
+        raise
+    prompt_text = str(instance["problem_statement"])
     started = time.perf_counter()
     try:
         info = _run_agent_bounded(agent, prompt_text, env, _external_watchdog_s(timeout))
@@ -1503,7 +1611,7 @@ def _collection_provenance(
     *,
     step_limit: int,
     cost_limit: float,
-    context_injector: str | None = None,
+    context_injector: ContextInjectorArg = None,
 ) -> dict[str, str]:
     """The collection-param provenance keys for a results row."""
     # Records the regime this cell was collected under so a later change to the caps, the
@@ -1608,15 +1716,19 @@ def run_live_cell(
     arm: str = integrity.DEFAULT_REASONING,
     step_limit: int = _DEFAULT_STEP_LIMIT,
     cost_limit: float | None = None,
-    context_injector: str | None = None,
+    context_injector: ContextInjectorArg = None,
     isolate_artifacts: bool = False,
+    isolation_tag: str | None = None,
 ) -> dict[str, object]:
     """Full live cell: agent → patch → harness → outcome dict for results.csv.
 
     Gated on keys via ``generate_patch_live``. Returns the outcome shape
     ``run_matrix._build_row`` consumes (pass/in_tok/out_tok/calls/real_cost/...).
     """
-    validate_context_injector(context_injector)
+    loaded_injector = load_context_injector(context_injector)
+    # Fail closed on missing per-instance brief before launching a scaffold or billing an API call.
+    resolve_context_brief(instance_id, loaded_injector)
+    effective_iso_tag = isolation_tag or ("isolated" if isolate_artifacts else None)
     spec_module = swebench_specs.spec_module_for(swebench_specs.manifest_source())
     spec = spec_module.load_spec(instance_id)
     if spec is None:
@@ -1631,9 +1743,10 @@ def run_live_cell(
                 timeout=timeout,
                 step_limit=step_limit,
                 cost_limit=actual_cost_limit,
-                context_injector=context_injector,
+                context_injector=loaded_injector,
+                isolation_tag=effective_iso_tag,
             )
-            if context_injector is not None
+            if (loaded_injector is not None or effective_iso_tag is not None)
             else generate_patch_live(
                 spec,
                 model,
@@ -1691,7 +1804,7 @@ def run_live_cell(
     resolved = bool(result.resolved.get(instance_id, False))
     # Isolated pilots (--context-injector or --results-out) must NEVER overwrite committed
     # escalation trajectories under benchmark/escalation/data/live/.
-    if context_injector is None and not isolate_artifacts:
+    if loaded_injector is None and not isolate_artifacts:
         _capture_escalation_trajectory(patch, instance_id, model, arm, resolved)
     # Map the harness verdict + the scaffold's exit_status to the stop_reason: solved when
     # resolved, else a censored step/wall stop if the agent hit a limit, else a genuine unsolved.
@@ -1713,7 +1826,7 @@ def run_live_cell(
             arm,
             step_limit=step_limit,
             cost_limit=actual_cost_limit,
-            context_injector=context_injector,
+            context_injector=loaded_injector,
         ),
         **_latency_provenance(model, patch),
         # A cell whose every usage-carrying call reported cached tokens carries its measured
