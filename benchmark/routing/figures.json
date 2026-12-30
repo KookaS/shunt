@@ -961,7 +961,7 @@
         ],
         [
           "evidenced",
-          "at least one measured cell in either channel (paid or free). NARROWER than the roster: the roster also names live slots and collection-only listings with no committed measurement, so 34 identities named is not 27 evidenced"
+          "at least one measured cell in either channel (paid or free). NARROWER than the roster: the roster also names live slots and collection-only listings with no committed measurement, so the named roster is strictly larger than the evidenced subset"
         ],
         [
           "capability measured",
@@ -1444,7 +1444,7 @@
         "PARTIAL-COVERAGE SENSITIVITY ON ALWAYS-FRONTIER. Always-Frontier's provider calls and output tokens are counted only over its non-imputed paths (a substantially smaller share than the cascade rows). When Always-Frontier is scored on its measured-only pass rate instead of the imputation-filled corpus pass rate, it drops below the quality floor and falls out of the top tier while Price-Cascade remains #1.",
         "TWO COST MODELS SHARE THE SCORE. The cost group uses the cache-aware corpus total (`TotalCost_cacheaware`), whereas the tail-cost half of the tail group uses the naive per-task p95 (`cost_p95`), because no per-task cache-aware series is published.",
         "The pass-rate axis is the same imputation-biased pass rate every figure in this set uses; every imputed cell is a pass, biasing quality upward by the share evidence_basis.png publishes.",
-        "Rankings depend on the chosen weight regime and normalization bounds. Panel B exposes this sensitivity explicitly across four regimes rather than hiding it behind one fixed composite score."
+        "Rankings depend on the chosen weight regime, the convex floor parameters (gain=0.50, exponent=1.5 below Q_max - 3.0pp), and the min-max normalization bounds computed over the 11 committed non-oracle strategies. Panel B exposes weight-regime sensitivity across four operator regimes; adding or removing reference strategies can also shift the min-max bounds."
       ],
       "n": {
         "live_strategies": 4,
@@ -1474,11 +1474,11 @@
       "terms": [
         [
           "Constrained Utopia-Distance",
-          "weighted sum of normalized shortfalls from the ideal point z* across four orthogonalized objective groups (quality with convex floor below Q_max - 3pp, log10 cost, latency proxies, tail risk). Lower is better; 0 would match the best non-oracle strategy on every axis simultaneously."
+          "weighted sum of min-max normalized shortfalls from the ideal point z* over the committed non-oracle reference set across four grouped objective dimensions (quality with convex floor below Q_max - 3pp, log10 cost, latency proxies, tail risk). Lower is better; 0 would match the best non-oracle strategy on every axis simultaneously (axes remain empirically correlated across groups)."
         ],
         [
           "quality floor",
-          "Q_max minus 3.0 percentage points. Strategies below this band incur an extra convex quality penalty so a cheap low-accuracy policy cannot buy back rank #1 under quality-first weights."
+          "Q_max minus 3.0 percentage points. Strategies below this band incur an extra convex quality penalty (0.50 * excess^1.5 over the normalized shortfall below the floor) so a cheap low-accuracy policy cannot buy back rank #1 under quality-first weights."
         ],
         [
           "Naive-P rank",

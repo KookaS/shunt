@@ -6,7 +6,7 @@
 # (Always-Cheap, 22pp below the top pass rate) sits at distance 0 on Cost, Output Tokens and
 # Cost p95, while kNN-semantic-cascade outranks cheaper Session-Cascade on live-frontier count
 # alone. Constrained Utopia-Distance measures each strategy's weighted normalized shortfall
-# from the ideal (Utopia) point z* across four orthogonalized objective groups — quality (with
+# from the ideal (Utopia) point z* across four grouped objective dimensions — quality (with
 # a convex floor penalty below Q_max - 3pp), log-cost, latency proxies (calls + output tokens)
 # and tail risk (p95 sessions + p95 cost) — and compares how the ranking moves across four
 # operator weight regimes.
@@ -139,16 +139,18 @@ SPEC = FigureSpec(
     definitions=(
         (
             "Constrained Utopia-Distance",
-            "weighted sum of normalized shortfalls from the ideal point z* across four "
-            "orthogonalized objective groups (quality with convex floor below Q_max - 3pp, "
-            "log10 cost, latency proxies, tail risk). Lower is better; 0 would match the "
-            "best non-oracle strategy on every axis simultaneously.",
+            "weighted sum of min-max normalized shortfalls from the ideal point z* over the "
+            "committed non-oracle reference set across four grouped objective dimensions "
+            "(quality with convex floor below Q_max - 3pp, log10 cost, latency proxies, "
+            "tail risk). Lower is better; 0 would match the best non-oracle strategy on "
+            "every axis simultaneously (axes remain empirically correlated across groups).",
         ),
         (
             "quality floor",
             "Q_max minus 3.0 percentage points. Strategies below this band incur an extra "
-            "convex quality penalty so a cheap low-accuracy policy cannot buy back rank #1 "
-            "under quality-first weights.",
+            "convex quality penalty (0.50 * excess^1.5 over the normalized shortfall below "
+            "the floor) so a cheap low-accuracy policy cannot buy back rank #1 under "
+            "quality-first weights.",
         ),
         (
             "Naive-P rank",
@@ -179,9 +181,11 @@ SPEC = FigureSpec(
         "The pass-rate axis is the same imputation-biased pass rate every figure in this set "
         "uses; every imputed cell is a pass, biasing quality upward by the share "
         "evidence_basis.png publishes.",
-        "Rankings depend on the chosen weight regime and normalization bounds. Panel B "
-        "exposes this sensitivity explicitly across four regimes rather than hiding it "
-        "behind one fixed composite score.",
+        "Rankings depend on the chosen weight regime, the convex floor parameters "
+        "(gain=0.50, exponent=1.5 below Q_max - 3.0pp), and the min-max normalization "
+        "bounds computed over the 11 committed non-oracle strategies. Panel B exposes "
+        "weight-regime sensitivity across four operator regimes; adding or removing "
+        "reference strategies can also shift the min-max bounds.",
     ),
 )
 

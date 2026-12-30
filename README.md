@@ -68,7 +68,7 @@ only when verified failures repeat.
       <strong>Four configurable strategies</strong><br><br>
       • <b><code>session_cascade</code></b> (default): start cheap, escalate on repeated test failure.<br>
       • <b><code>always_frontier</code></b>: single-shot lowest round trips when latency dominates.<br>
-      • <b><code>always_cheap</code></b>: strict budget cap (64× cheaper, ~22pp lower pass rate).<br>
+      • <b><code>always_cheap</code></b>: strict budget cap (64× cheaper vs frontier; ~22pp below default, ~20pp below frontier).<br>
       • <b><code>knn_semantic_cascade</code></b>: opt-in neighbourhood start + escalation ladder.
     </td>
   </tr>
@@ -95,12 +95,13 @@ rate.** The two quality figures carry 95% confidence intervals of 94.5–99.5% a
 | `always_frontier` | 95.0% | $94 | Yes (`router.strategy`) |
 | `always_cheap` | 75.1% | $1.48 | Yes (`router.strategy`) |
 
-Dollars are not the only currency. Rank all twelve benchmarked strategies across
-**six** axes — dollars, provider calls, tail sessions, output tokens, cost
-predictability (CV), and worst-case per-task bill (p95) — and **nothing wins all
-six**. `always_frontier` and `knn_semantic_cascade` each hold 5 of 6 live
-frontiers; the default `session_cascade` holds 3 of 6 (dollars, session tail,
-and bill tail).
+Dollars are not the only currency. Twelve strategies are drawn across **six**
+axes — dollars, provider calls, tail sessions, output tokens, cost
+predictability (CV), and worst-case per-task bill (p95) — while only the four
+configurable strategies enter the live frontiers, and **nothing wins all six**.
+`always_frontier` and `knn_semantic_cascade` each hold 5 of 6 live frontiers;
+the default `session_cascade` holds 3 of 6 (dollars, session tail, and bill
+tail).
 
 ![Twelve routing strategies plotted against six different cost axes, with a matrix showing which strategy is on which frontier](docs/assets/figures/routing/pareto_dimensions.png)
 

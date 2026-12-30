@@ -8,9 +8,17 @@ description: Compare 12 Shunt routing strategies across six Pareto axes and four
 No single routing strategy sits on all six operational Pareto frontiers at once.
 If you optimize strictly for **quality and cost**, Shunt's shipped default
 (`session_cascade`) cuts total spend by **75.2%** against fixed-frontier on the
-181-task corpus (`$23.40` vs `$94.37`, equal `97.24%` pass rate). If your
-deployment is **strictly latency-bound** or **hard-capped on budget**, a
-different configurable mode wins.
+181-task corpus (`$23.40` vs `$94.37`, statistically indistinguishable pass rate
+at `97.24%` vs `95.03%`, overlapping 95% CIs). If your deployment is **strictly
+latency-bound** or **hard-capped on budget**, a different configurable mode wins.
+
+!!! note "Scope caveats on the headline 75.2% figure"
+    Two corpus qualifications govern every table below: **(1)** on the **74
+    fully-measured (unimputed)** tasks where every model was run, the saving
+    shrinks from `75.2%` to **~24%** (`$28.76` vs `$37.63`); **(2)** cascade
+    rows are offline fresh-tree **best-of-N** replays (each escalated rung starts
+    from a clean repo), whereas `always_frontier` is single-shot. See
+    [Results](results.md) and [Escalation](escalation.md#offline-vs-live-cascade).
 
 !!! tip "Interactive Strategy Explorer"
     Want to drag your own Quality / Cost / Latency / Tail weights and watch the
@@ -25,11 +33,11 @@ Four strategies are live and configurable through `router.strategy` today
 (`LIVE_STRATEGIES` in `src/shunt/router/policy.py`). Pick the row that matches
 your bottleneck:
 
-| Priority regime | Live setting | Pass | Cost | Calls (p95) | Best for |
+| Priority regime | Live setting | Pass | Cost | Calls/t (Sess p95) | Best for |
 |---|---|---:|---:|---:|---|
 | **Quality + cost (default)** | `session_cascade` | **97.24%** | **$23.40** | 74.6 (7.0) | Frontier quality at a quarter of the bill; cache-safe |
 | **Latency / round trips** | `always_frontier` | 95.03% | $94.37 | **33.8\*** (1.0) | Single-shot lowest round trips & lowest cost CV (`0.56`) |
-| **Strict budget cap** | `always_cheap` | 75.14% | **$1.48** | 38.9 (1.0) | 64× cheaper; accepts ~22pp drop on hard tail tasks |
+| **Strict budget cap** | `always_cheap` | 75.14% | **$1.48** | 38.9 (1.0) | 64× cheaper vs frontier; ~22pp below default (~20pp below frontier) |
 | **Opt-in semantic start** | `knn_semantic_cascade` | 97.24% | $26.88 | 71.0 (7.0) | Slightly fewer calls than default, costs `$3.48` more |
 
 \* `Always-Frontier` carries partial counted-path coverage (`94` counted paths on the 181 scored tasks); see [Limits in `routing.md`](routing.md#fig-utopia-ranking) for its measured-only sensitivity.
@@ -97,11 +105,13 @@ distorts quality-first decisions:
 
 To compare every strategy honestly without rewarding 22pp quality drops, Shunt
 scores all 11 committed non-oracle strategies by **Constrained
-Utopia-Distance** — weighted normalized shortfall from the ideal point `z*`
-across four orthogonalized objective groups:
+Utopia-Distance** — weighted min-max normalized shortfall from the ideal point
+`z*` (computed over the 11 committed non-oracle strategies) across four grouped
+objective dimensions:
 
 1. **Quality + convex floor** — linear pass-rate shortfall from `Q_max`
-   (`97.24%`) plus a convex penalty below `Q_max − 3.0 pp` (`94.24%`).
+   (`97.24%`) plus a convex penalty (`0.50 × excess^1.5`) below `Q_max − 3.0 pp`
+   (`94.24%`).
 2. **Log-Cost** — normalized `log10(TotalCost_cacheaware)`.
 3. **Latency proxies** — equal blend of counted `CallsPerTask` and
    `OutTokPerTask` (countable latency drivers, not wall-clock stopwatch timings).
@@ -152,8 +162,8 @@ the viable static scanners on 500 SWE-bench Verified tasks:
 | Approach family | Class | Status | Evidence summary |
 |---|---|---|---|
 | **Verification-driven escalation cascade** | Cascade | **Shipped** | `session_cascade` saves `75.2%` live; `Price-Cascade` ranks `#1` overall (`0.2791`). |
-| **Passive wire-payload metadata (`<1 ms`)** | Class A | Insufficient | Best static baseline (`0.583` LORO AUROC), zero I/O, still far below the `0.76+` deferral bar. |
-| **BM25 + QPP, dense RAG, AST PageRank, git churn, fused meta-ranker** | Class A | **Falsified** | Repaired scanners reached `79.8%` BM25 R@5 and `99.8%` `src/`/`lib/` AST resolution, yet `0/23` cleared null (`p95 = 0.636`). |
+| **Passive wire-payload metadata (`<1 ms`)** | Class A | Insufficient | Best static baseline (`0.571` LORO AUROC), zero I/O, still far below the `0.76+` deferral bar. |
+| **BM25 + QPP, dense RAG, AST PageRank, git churn, fused meta-ranker** | Class A | **Falsified** | Repaired scanners reached `79.8%` BM25 R@5 and `99.0%` `src/`/`lib/` AST resolution (`99.7%` pooled), yet `0/23` cleared null (`p95 = 0.636`). |
 | **Agentic scout + advisory localization handoff** | Class B | **Quarantined** | 20-task live pilot invalidated by model alias rerouting, container internet leakage, and 1-task ceiling. |
 | **Bazel/Ekstazi build DAGs & DB/IaC lineage** | Class A | Untested | Relevant only where compiled build graphs or explicit SQL/IaC lineage exist. |
 | **SPLADE, ColBERTv2, DLRM, long-context stuffing, Repo-LoRA** | Class A/B/C | Excluded | Violate local proxy CPU/RAM budgets, cheap-tier economics, or black-box API boundaries. |

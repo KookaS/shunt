@@ -405,14 +405,15 @@ We then evaluated all five static codebase feature families plus fused and
 prompt-embedding hybrids across **500 SWE-bench Verified tasks** under
 leave-one-repo-out (LORO) cross-validation after repairing every extractor bug
 (non-test source filtering, full-body BM25, true `src/`/`lib/` relative AST
-import resolution reaching 99.8% pooled across all 12 repos, `--no-merges` git
-history with rename tracking, and clean top-3 function chunks):
+import resolution reaching 99.0% on `src/`/`lib/` repos and 99.7% pooled across
+all 12 repos, `--no-merges` git history with rename tracking, and clean top-3
+function chunks):
 
 - **Localization worked; difficulty prediction did not.** Clean non-test BM25
   reached **79.8% Recall@5** and **88.0% Recall@10** on gold files (39.4% gold
   hunk capture inside 4K-char windows). Yet pure non-transductive static
-  codebase arms peaked at **0.583 LORO AUROC** (matching passive `<1 ms` wire
-  metadata alone at `0.583`), and the best hybrid (`A5_v2 + E1` random forest)
+  codebase arms peaked at **0.567 LORO AUROC** (below passive `<1 ms` wire
+  metadata alone at `0.571`), and the best hybrid (`A5_v2 + E1` random forest)
   reached **0.600** — **0 of 23** tested specifications cleared the repo-aware
   permutation null (`p95 = 0.636`).
 - **Positive controls proved the label is learnable.** On the exact same 500
@@ -428,8 +429,8 @@ Keep zero-ML verification-backed escalation (`session_cascade`) as the default.
 A 20-task live pilot testing whether injecting retrieved file hints (`b1`) or a
 2-turn cheap scout summary (`b2`) lifts cheap-model solve rates was
 **quarantined as an inconclusive / invalid instrument** rather than recorded as
-a negative result. Adversarial audit uncovered six defects that voided the
-comparison:
+a negative result. Adversarial audit uncovered four groups of defects (six audit
+findings) that voided the comparison:
 
 1. **Silent upstream model alias rerouting:** All 646/646 API responses in `b2`
    returned a newer model snapshot (`deepseek-flash`), lifting the baseline `b0`
