@@ -45,7 +45,7 @@
     }
   },
   "report": {
-    "inputs": "b4b8e3c945cae7962f28ba0600846e8bf37120a2ee823af9d6ddb89f18092ebb",
+    "inputs": "69d51e387c114ab22686956098a5b7e7fbac08819213c90884fd1c77f1be4b56",
     "outputs": {
       "arm_manipulation.png": "92668569021a7f43ae307ab325320dd7fc9330025b0f5cdaa56e7182289f8a6f",
       "cache_economics.png": "d796eb7f9a88a785060adfcc72eea823b4d64b58c150624a112322258f39f7ae",
@@ -60,15 +60,16 @@
       "model_relevance.png": "c6d6fcaa7c13934df4b065a296860d59fb32641ffd18d5fee7f582583b96b23d",
       "model_validity.png": "f60fb797fadcfa79d1f96191716a81aa9713305baf2019a25523eabde24c4585",
       "oracle_gap.png": "6f87138c1e02efe2e7f325e2159264d5adf222651234e5f98c89867956448316",
-      "pareto_dimensions.png": "3b692651d9e5721543a6044116d8756726e1757d0e8a429b84936e5fc08e2a02",
+      "pareto_dimensions.png": "9708ebc72f8858d0faa6dee1a01f378efcbace26dbdc2e2c1004fdc0239c6b6c",
       "routing_decision_audit.png": "181dff4756111221b8edc4bf4bfb78004cab9ee52c5f9711faa797f323997043",
       "task_difficulty.png": "5b4a3b352c7a711e6435cc6691bf745814df88617a590289b1964b959ffa5b5f",
       "universe_coverage.png": "38b5300753332230e14ebe1125256dc8a3649f5de443aaa72ee6dee33efbadbd",
-      "universe_economics.png": "70ccfc3851aedafbc6fa9cba1995735fc5b0fee8725652adfff5c0aeb1d325e0"
+      "universe_economics.png": "70ccfc3851aedafbc6fa9cba1995735fc5b0fee8725652adfff5c0aeb1d325e0",
+      "utopia_ranking.png": "3f169c028c14a42a1b11c66398332b5aa3739b145b0a00d02ccf2b4d8bef2722"
     }
   },
   "run_eval": {
-    "inputs": "461ff93f6f6347646810327ef4fda2abf4fc26fb1acd368fa0b951158aa1d187",
+    "inputs": "d73b85ad85bee9a6db74f8f4802b5984a5fdd7a962f0956939d2ca6b81945334",
     "outputs": {
       "corpus_and_coverage.png": "73ad03a586c72d088e6a8372d3184be07f7fce23b869a3d6596540d5afd3e558",
       "escalation_budget.png": "8afa725867b794df7cdb063be99d5fbb68d1697b88ae4052dcde558f600a6faa",

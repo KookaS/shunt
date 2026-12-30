@@ -30,6 +30,7 @@ def _rows(**overrides: dict[str, str]) -> list[dict[str, str]]:
             "sessions_p95": "1",
             "OutTokPerTask": "90",
             "cost_cv": "1",
+            "cost_p95": "0.02",
         },
         _FRONTIER: {
             "strategy": _FRONTIER,
@@ -40,6 +41,7 @@ def _rows(**overrides: dict[str, str]) -> list[dict[str, str]]:
             "sessions_p95": "1",
             "OutTokPerTask": "10",
             "cost_cv": "1",
+            "cost_p95": "0.95",
         },
     }
     for name, patch in overrides.items():
@@ -50,7 +52,9 @@ def _rows(**overrides: dict[str, str]) -> list[dict[str, str]]:
 class TestMembershipIsPerDimension:
     def test_a_row_optimal_on_one_axis_is_not_credited_on_another(self) -> None:
         front = pdm.membership(_rows())
+        assert len(pdm.DIMENSIONS) == 6
         assert front["TotalCost_cacheaware"] == {_CHEAP: True, _FRONTIER: True}
+        assert front["cost_p95"] == {_CHEAP: True, _FRONTIER: True}
         # On calls the cheap row is beaten on BOTH axes, so it leaves the frontier — which is
         # the figure's entire claim, reduced to two rows.
         assert front["CallsPerTask"] == {_CHEAP: False, _FRONTIER: True}

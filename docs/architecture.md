@@ -35,6 +35,9 @@ forward to chosen model, stay cache-safe by never switching models mid-session,
 and learn from verified session outcomes at close. There is no per-task model
 choice or mid-session escalation.
 
+![Shunt cache-safe dual-boundary architecture: Coding Agent routes through Local Shunt Proxy to Turn-1 Session Lock (solid default cheap tier, dotted opt-in kNN) and Session-Close Off-Wire Verifier escalating effort then model rank across sessions.](assets/shunt_architecture-light.svg#only-light)
+![Shunt cache-safe dual-boundary architecture: Coding Agent routes through Local Shunt Proxy to Turn-1 Session Lock (solid default cheap tier, dotted opt-in kNN) and Session-Close Off-Wire Verifier escalating effort then model rank across sessions.](assets/shunt_architecture-dark.svg#only-dark)
+
 ```mermaid
 graph TD
   A[Tool: Claude Code / opencode / aider] -->|ANTHROPIC_BASE_URL / OPENAI_BASE_URL| P

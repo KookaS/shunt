@@ -145,8 +145,8 @@ strategies used to embed the manifest `description` — `<repo>@<commit12> - res
 manifest has been rebuilt with the real statements (median 1185 characters),
 `routing_text()` prefers them, and every row below is recomputed on that basis.
 
-Routing quality **fell**: kNN went from 81.71% to **77.72%**, which is inside noise of
-Always-Cheap's 75.54%, and kNN-semantic-tier from 67.43% to **65.76%**. The 106-character
+Routing quality **fell**: kNN went from 81.71% to **76.80%**, which is inside noise of
+Always-Cheap's 75.14%, and kNN-semantic-tier from 67.43% to **66.30%**. The 106-character
 label was not merely uninformative — it was mildly *leaky*, because the repo name it
 carried is a weak proxy for task difficulty. Given the correct input, the learned router
 is not distinguishable from the trivial policy. The zero-ML rows (Oracle, Price-Cascade,
@@ -173,10 +173,10 @@ table are naive per-task sums, cache-blind:
 | kNN-difficulty-cascade (blocked, not deployable) | 176 | 97.24% | 94.48–99.45 | $28.51 | $0.1575 | 1.38 |
 | Difficulty-Band-cascade (blocked, not deployable) | 176 | 97.24% | 94.48–99.45 | $28.51 | $0.1575 | 1.38 |
 | Always-Frontier | 172 | 95.03% | 91.71–97.79 | $94.37 | $0.5214 | 11.96 |
-| kNN-semantic | 143 | 77.72% | 71.20–83.70 | $11.79 | $0.0641 | 34.35 |
-| Always-Cheap | 139 | 75.54% | 69.02–81.52 | $1.50 | $0.0081 | 37.32 |
-| kNN-difficulty (control — never shippable) | 139 | 75.54% | 69.02–81.52 | $1.80 | $0.0098 | 37.35 |
-| kNN-semantic-tier (blocked, not deployable) | 121 | 65.76% | 58.70–72.28 | $11.53 | $0.0627 | 56.32 |
+| kNN-semantic | 139 | 76.80% | 70.72–82.87 | $5.70 | $0.0315 | 36.10 |
+| Always-Cheap | 136 | 75.14% | 69.06–81.22 | $1.48 | $0.0082 | 38.67 |
+| kNN-difficulty (control — never shippable) | 136 | 75.14% | 69.06–81.22 | $1.77 | $0.0098 | 38.70 |
+| kNN-semantic-tier (blocked, not deployable) | 120 | 66.30% | 59.67–72.93 | $7.84 | $0.0433 | 55.31 |
 
 Only `Always-Frontier` and `Always-Cheap` in this table name a strategy the router
 will accept — `LIVE_STRATEGIES` in `src/shunt/router/policy.py` is the allowlist, and
@@ -214,13 +214,13 @@ That table is still part projection. Of the dollars behind it:
 
 | strategy | projected share of cost | projected passes |
 |---|---:|---:|
-| Always-Cheap | 3.3% | 10 of 139 |
-| Oracle | 3.9% | 14 of 178 |
-| kNN-semantic-tier | 24.6% | 36 of 121 |
-| **Price-Cascade** | **27.7%** | 25 of 178 |
-| **kNN-semantic-cascade (within-task)** | **28.1%** | 31 of 178 |
-| kNN-semantic | 35.7% | 25 of 143 |
-| **Always-Frontier** | **44.9%** ($43.15 of $96.02) | 89 of 175 |
+| Always-Cheap | 3.4% | 10 of 136 |
+| Oracle | 4.4% | 13 of 176 |
+| kNN-semantic-tier | 11.4% | 8 of 120 |
+| **Price-Cascade** | **19.4%** | 15 of 176 |
+| **kNN-semantic-cascade (within-task)** | **8.7%** | 11 of 176 |
+| kNN-semantic | 0.7% | 8 of 139 |
+| **Always-Frontier** | **44.7%** ($42.18 of $94.37) | 87 of 172 |
 
 Every projected cell is filled `pass=True`. Imputation is not neutral: the
 always-frontier baseline is charged full price on tasks a cheaper model
@@ -266,9 +266,9 @@ state than have you find.
 
 ### The plain kNN strategy is weaker still
 
-It buys about 2.2pp of pass rate over always-cheapest for roughly 7.9× the cost,
-and that margin sits far inside both intervals: [71.20, 83.70] against
-[69.02, 81.52]. Indistinguishable at this sample size.
+It buys about 1.7pp of pass rate over always-cheapest for roughly 3.9× the cost,
+and that margin sits far inside both intervals: [70.72, 82.87] against
+[69.06, 81.22]. Indistinguishable at this sample size.
 
 ## Routing at session cadence
 
@@ -321,7 +321,7 @@ loop, so the difference between them is the opening rung and nothing else.
 
 | strategy | passes | pass rate | 95% CI | naive cost | cache-aware cost | avg cost/task | cumulative regret |
 |---|---|---:|---|---:|---:|---:|---:|
-| **Session-Cascade (`strategy: session_cascade`, the default)** | 176 | **97.24%** | 94.48–99.45 | $28.21 | **$23.40** | $0.1592 | 1.35 [0.81, 1.95] |
+| **Session-Cascade (`strategy: session_cascade`, the default)** | 176 | **97.24%** | 94.48–99.45 | $28.21 | **$23.40** | $0.1559 | 1.35 [0.81, 1.95] |
 | kNN-semantic-cascade (`strategy: knn_semantic_cascade`, opt-in) | 176 | 97.24% | 94.48–99.45 | $31.66 | $26.88 | $0.1749 | 1.69 [1.13, 2.29] |
 
 **On this corpus the routing model is dominated by the cheap start.** Both reach 97.24% —
@@ -383,8 +383,9 @@ directions**.
 > comparable. Compare only *within* a set. Pass rates and orderings do carry
 > across; dollar totals do not.
 
-**Set A — the shipped scoring path, coverage-completed, 184 tasks.** 35% of its
-cells are monotone-imputed. Its subset guard, verbatim:
+**Set A — historical 184-task snapshot (frozen pre-181 corpus).** <!-- frozen-value: n=184, date=2026-08-11, run=49b8362 --> 35% of its
+cells are monotone-imputed (current 181-task totals are at the top of this page
+and in `strategy_summary.csv`). Its subset guard, verbatim:
 
 > scored on 184/200 tasks selected by coverage; deepseek-v4-flash passes 74.1%
 > here vs 12.5% on the 16 dropped (+61.6pp) — difficulty-biased, not a random
@@ -581,7 +582,7 @@ from a corpus that is more than a tenth filled in by assumption would be a state
 about the imputation, not about the router.
 
 Underneath that refusal the gate still records what the arithmetic *says*, labelled
-`provisional`. On `kNN-semantic-cascade`, at the 5% tolerance:
+`provisional` (frozen 184-task snapshot <!-- frozen-value: n=184, date=2026-08-11, run=49b8362 -->). On `kNN-semantic-cascade`, at the 5% tolerance:
 
 | Axis | vs `Always-Frontier` | vs `Price-Cascade` |
 |---|---|---|
@@ -628,14 +629,14 @@ Three further reasons the gate stays open, unchanged by this measurement:
 ## Why the learned router adds nothing
 
 Leave-one-task-out routing pass rate for the kNN router adds nothing over the
-base rate: at k=2 it is **0.7880**, against Always-Cheap's 75.54%. It sits
-inside the shuffled-outcome permutation null band of [0.7663, 0.8315] (null
-mean 0.7946, 200 permutations).
+base rate: at k=2 it is **0.7845**, against Always-Cheap's 75.14%. It sits
+inside the shuffled-outcome permutation null band of [0.7735, 0.8453] (null
+mean 0.8065, z=−1.29, 200 permutations; see [`embedding_signal.png`](routing.md#fig-embedding-signal)).
 
 Three more readings point the same way:
 
 - **Against a fixed model it loses.** The best single always-one-model policy on
-  this suite scores 0.9511. The router is 0.1631 below it. A router that cannot
+  this suite scores 0.9503. The router is 0.1658 below it. A router that cannot
   beat one fixed model is not routing.
 - **Its neighbourhoods are no better than random.** Observed mean neighbourhood
   purity 0.919 sits inside a permutation null of [0.8839, 1.0000]. True chance
@@ -729,14 +730,15 @@ is that the prize is real and large, almost all of it is mechanical, and the
 learned part is currently worth nothing.
 
 **Provenance caveat.** Unlike every other table on this page, this decomposition
-came from a one-off analysis and is not yet regenerated by a committed script.
-The Always-Frontier / Price-Cascade / Oracle costs above ARE the regenerated
-`strategy_summary.csv` values (re-scored after the registry `default_arm`
-change); the difficulty-only row (marked \*) and the agreement count and the
-headroom split still carry the pre-change one-off numbers, which are internally
-consistent with the old strategy summary and have not been re-derived. Until the
-analysis ships as part of the pipeline, treat this section as the one place here
-you cannot reproduce with a single command. Making it reproducible is queued.
+came from a one-off analysis on the earlier 184-task snapshot
+<!-- frozen-value: n=184, date=2026-08-11, run=49b8362 --> and is not yet regenerated by a
+committed script. The Always-Frontier / Price-Cascade / Oracle costs above
+(`$96.02` / `$27.11` / `$18.33`) come from that frozen 184-task snapshot (the
+current 181-task `strategy_summary.csv` totals are `$94.37` / `$22.27` /
+`$14.75`); the difficulty-only row (marked \*) and the agreement count and the
+headroom split still carry the pre-change one-off numbers. Until the analysis
+ships as part of the pipeline, treat this section as the one place here you
+cannot reproduce with a single command. Making it reproducible is queued.
 
 ## Escalation results
 
@@ -973,7 +975,7 @@ outcome signal. See [`embedding_signal.png`](routing.md#fig-embedding-signal).
 Each figure is documented individually — how to read its axes, what to look for, and
 what it cannot support — beside the mechanism it illustrates:
 
-- **Routing** (18 figures): [routing.md → Figures](routing.md#figures)
+- **Routing** (24 figures): [routing.md → Figures](routing.md#figures)
 - **Escalation** (6 figures): [escalation.md → Figures](escalation.md#figures)
 - **The live router** (8 figures): [inference.md → Figures](inference.md#figures)
 
