@@ -1032,6 +1032,7 @@ _REPORT_JOB: Final[FigureJob] = FigureJob(
         "pareto_dimensions.png",
         "universe_coverage.png",
         "universe_economics.png",
+        "utopia_ranking.png",
         # Drawn here, not by viz_knn, because it audits the SHIPPED strategies' picks.
         # viz_knn could only publish its kNN proxy's picks, which is how the report set
         # ended up quoting two different (cost, pass) pairs for one strategy name.

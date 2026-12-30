@@ -125,5 +125,9 @@ benchmark/escalation/reports/*
 benchmark/routing/reports/*
 !benchmark/routing/reports/strategy_summary.csv
 
+# Published interactive offline HTML reports copied verbatim by MkDocs into GitHub Pages.
+!docs/assets/reports/
+!docs/assets/reports/*.html
+
 # The docs-figure seed store: a rebuildable cache of the committed bundle, never committed.
 benchmark/routing/.build/

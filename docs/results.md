@@ -145,8 +145,8 @@ strategies used to embed the manifest `description` — `<repo>@<commit12> - res
 manifest has been rebuilt with the real statements (median 1185 characters),
 `routing_text()` prefers them, and every row below is recomputed on that basis.
 
-Routing quality **fell**: kNN went from 81.71% to **77.72%**, which is inside noise of
-Always-Cheap's 75.54%, and kNN-semantic-tier from 67.43% to **65.76%**. The 106-character
+Routing quality **fell**: kNN went from 81.71% to **76.80%**, which is inside noise of
+Always-Cheap's 75.14%, and kNN-semantic-tier from 67.43% to **66.30%**. The 106-character
 label was not merely uninformative — it was mildly *leaky*, because the repo name it
 carried is a weak proxy for task difficulty. Given the correct input, the learned router
 is not distinguishable from the trivial policy. The zero-ML rows (Oracle, Price-Cascade,
@@ -173,10 +173,10 @@ table are naive per-task sums, cache-blind:
 | kNN-difficulty-cascade (blocked, not deployable) | 176 | 97.24% | 94.48–99.45 | $28.51 | $0.1575 | 1.38 |
 | Difficulty-Band-cascade (blocked, not deployable) | 176 | 97.24% | 94.48–99.45 | $28.51 | $0.1575 | 1.38 |
 | Always-Frontier | 172 | 95.03% | 91.71–97.79 | $94.37 | $0.5214 | 11.96 |
-| kNN-semantic | 143 | 77.72% | 71.20–83.70 | $11.79 | $0.0641 | 34.35 |
-| Always-Cheap | 139 | 75.54% | 69.02–81.52 | $1.50 | $0.0081 | 37.32 |
-| kNN-difficulty (control — never shippable) | 139 | 75.54% | 69.02–81.52 | $1.80 | $0.0098 | 37.35 |
-| kNN-semantic-tier (blocked, not deployable) | 121 | 65.76% | 58.70–72.28 | $11.53 | $0.0627 | 56.32 |
+| kNN-semantic | 139 | 76.80% | 70.72–82.87 | $5.70 | $0.0315 | 36.10 |
+| Always-Cheap | 136 | 75.14% | 69.06–81.22 | $1.48 | $0.0082 | 38.67 |
+| kNN-difficulty (control — never shippable) | 136 | 75.14% | 69.06–81.22 | $1.77 | $0.0098 | 38.70 |
+| kNN-semantic-tier (blocked, not deployable) | 120 | 66.30% | 59.67–72.93 | $7.84 | $0.0433 | 55.31 |
 
 Only `Always-Frontier` and `Always-Cheap` in this table name a strategy the router
 will accept — `LIVE_STRATEGIES` in `src/shunt/router/policy.py` is the allowlist, and
@@ -266,9 +266,9 @@ state than have you find.
 
 ### The plain kNN strategy is weaker still
 
-It buys about 2.2pp of pass rate over always-cheapest for roughly 7.9× the cost,
-and that margin sits far inside both intervals: [71.20, 83.70] against
-[69.02, 81.52]. Indistinguishable at this sample size.
+It buys about 1.7pp of pass rate over always-cheapest for roughly 3.9× the cost,
+and that margin sits far inside both intervals: [70.72, 82.87] against
+[69.06, 81.22]. Indistinguishable at this sample size.
 
 ## Routing at session cadence
 
@@ -321,7 +321,7 @@ loop, so the difference between them is the opening rung and nothing else.
 
 | strategy | passes | pass rate | 95% CI | naive cost | cache-aware cost | avg cost/task | cumulative regret |
 |---|---|---:|---|---:|---:|---:|---:|
-| **Session-Cascade (`strategy: session_cascade`, the default)** | 176 | **97.24%** | 94.48–99.45 | $28.21 | **$23.40** | $0.1592 | 1.35 [0.81, 1.95] |
+| **Session-Cascade (`strategy: session_cascade`, the default)** | 176 | **97.24%** | 94.48–99.45 | $28.21 | **$23.40** | $0.1559 | 1.35 [0.81, 1.95] |
 | kNN-semantic-cascade (`strategy: knn_semantic_cascade`, opt-in) | 176 | 97.24% | 94.48–99.45 | $31.66 | $26.88 | $0.1749 | 1.69 [1.13, 2.29] |
 
 **On this corpus the routing model is dominated by the cheap start.** Both reach 97.24% —
