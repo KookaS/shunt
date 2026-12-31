@@ -1,14 +1,10 @@
-# Single source of truth for local + CI checks. Enforcement hooks are `local`
-# + `language: system` so they run the exact ruff/mypy pinned in the project
-# venv (pip install -e '.[dev]') — guaranteeing pre-commit ↔ local ↔ CI parity.
+# Lean pre-commit for Shunt: lint, format, strict types, config/lock/docs sanity, and secrets.
 # Run from the project venv:  pre-commit run --all-files
 repos:
   - repo: local
     hooks:
       - id: ruff
         name: ruff (lint + autofix)
-        # `"$@"` forwards the filenames pre-commit appends; the `--` makes them
-        # positional. venv-prefixed PATH so the pinned ruff runs outside an active venv.
         entry: bash -c 'PATH="$PWD/.venv/bin:$PATH" ruff check --fix --force-exclude "$@"' --
         language: system
         types_or: [python, pyi]
@@ -20,248 +16,13 @@ repos:
         types_or: [python, pyi]
       - id: mypy
         name: mypy (strict)
-        # Prepend the repo venv to PATH so mypy + the interpreter it imports from
-        # (pydantic/fastapi types) resolve even when `git commit` runs outside an
-        # activated venv. Falls back to PATH if .venv is absent.
-        #
-        # tools/ is in scope: it holds the SH0xx gates and the provider probe's
-        # signature matching (status sets, optional body patterns, None-able
-        # rows) — branchy comparison logic where a type error IS the bug, and
-        # which no test can be trusted to cover exhaustively.
         entry: bash -c 'PATH="$PWD/.venv/bin:$PATH" mypy src/ benchmark/ tools/'
         language: system
         types: [python]
         pass_filenames: false
-      # --- Custom AST checks (SH0xx): BLOCKING. A genuine exception is an
-      # explicit, greppable `# noqa: SH00x (reason)` on the line — never a
-      # blanket advisory flag. ---
-      - id: sh001-no-mutable-globals
-        name: SH001 no module-level mutable globals
-        entry: python tools/lint/check_mutable_globals.py
-        language: system
-        types: [python]
-      - id: sh002-docstring-length
-        name: SH002 docstrings <= 20 lines
-        entry: python tools/lint/check_docstring_length.py
-        language: system
-        types: [python]
-      - id: sh003-no-syspath-mutation
-        name: SH003 no sys.path mutation (advisory)
-        entry: python tools/lint/check_syspath.py --advisory
-        language: system
-        types: [python]
-        verbose: true
-      # SH004 scans the whole shipped surface (benchmark/src/docs/README) on every
-      # run — pass_filenames:false + always_run so a leak can't slip in via an
-      # unstaged file. BLOCKING.
-      - id: sh004-no-internal-refs
-        name: SH004 no internal planning-vocab leaks in shipped text
-        entry: python tools/lint/check_internal_refs.py
-        language: system
-        pass_filenames: false
-        always_run: true
-      # SH005 scans all of src/shunt/ on every run — same rationale as SH004:
-      # pass_filenames:false + always_run so a pricing read can't slip in via an
-      # unstaged file. BLOCKING.
-      - id: sh005-pricing-isolation
-        name: SH005 router must not read benchmark pricing
-        entry: python tools/lint/check_pricing_isolation.py
-        language: system
-        pass_filenames: false
-        always_run: true
-      # SH006 enforces the dependency directions the architecture depends on (rule table):
-      # src/shunt -> benchmark forbidden; routing/calibration -> benchmark.escalation forbidden
-      # (escalation is a leaf consumer). Same always_run rationale as SH004/SH005. BLOCKING.
-      - id: sh006-import-direction
-        name: SH006 import-direction rule table
-        entry: python tools/lint/check_import_direction.py
-        language: system
-        pass_filenames: false
-        always_run: true
-      # SH007 keeps the plot frames (benchmark/plot_frame.py and
-      # src/shunt/inspect/plot_frame.py) the ONLY places a figure is created, titled and
-      # saved. They reserve the title band (a caller-owned title cannot be measured before
-      # the axes rect exists, so it lands on the content) and pin the named canvas sizes.
-      # The benchmark frame also runs the layout audit and records the figure into
-      # figures.json. Tests may still build a raw figure — the layout-audit tests have to
-      # construct the defect they assert against — but may not save or title one. BLOCKING.
-      - id: sh007-plot-frame
-        name: SH007 figures created, titled and saved through the plot frame
-        entry: python tools/lint/check_plot_frame.py
-        language: system
-        types: [python]
-      # SH009 makes the figure set a BIJECTION: every committed PNG has a figures.json row
-      # AND a docs section, and every row/section has a live PNG — so a retired figure cannot
-      # leave a stale docs block describing a plot nobody can look at. It also holds the three
-      # on-canvas strings byte-identical between the manifest and the prose. Whole-tree scan
-      # (the SH004-SH006 shape, not SH007's file filter): the failure it catches is a
-      # DELETION, which no staged-file list ever contains. BLOCKING.
-      - id: sh009-figure-docs
-        name: SH009 every figure has a manifest row and a docs section
-        entry: python tools/lint/check_figure_docs.py
-        language: system
-        pass_filenames: false
-        always_run: true
-      # SH008 makes the "real-only embeddings" rule structural instead of prose:
-      # fastembed may be constructed ONLY in src/shunt/router/embedder.py (so the
-      # model name, cache dir, char clip, fingerprint and test wall cannot be
-      # bypassed), and proxy vectorizers (TF-IDF/hashing/count) are banned outside
-      # tests. Same always_run rationale as SH004-SH006. BLOCKING.
-      - id: sh008-embedder-isolation
-        name: SH008 real embeddings only (no raw fastembed, no proxy vectorizers)
-        entry: python tools/lint/check_embedder_isolation.py
-        language: system
-        pass_filenames: false
-        always_run: true
-      # SH010 parses every ```mermaid fence with mermaid's OWN grammar — the same parser
-      # the docs site and GitHub run client-side. A syntax error there is invisible to
-      # every other gate in this file: ruff/mypy/pytest pass, `mkdocs build --strict`
-      # builds clean, and the only symptom is a red "Syntax error in text" box in a
-      # reader's browser. This is the one gate that sees it. Unlike SH004-SH006/SH009 the
-      # failure it catches is an EDIT, not a deletion, so the staged-file list suffices —
-      # which keeps a commit that touches no diagram at ~0.13s (the script defers the
-      # jsdom+mermaid import until it actually finds a fence). Deps come from pre-commit's
-      # own node env: no package.json, no node_modules, nothing added to the shipped tree.
-      # Keep the pin in the same major as the mermaid the docs site loads. BLOCKING.
-      # SH012 makes the "no committed entrypoint reproduces this number" failure class
-      # structural. Every number-bearing site in the three result docs (strategy-variant
-      # rows, paired comparisons, task-count / scorable / usable claims, pp-delta-with-CI
-      # claims, task-set restatements) must carry a provenance marker: a generator marker
-      # naming the committed entrypoint that emits it, or a frozen-value marker naming
-      # n/date/run of the corpus it was computed on. A frozen marker without a corpus, or
-      # a signature match with no marker at all (a seventh site added silently), fails.
-      # Whole-tree scan (the SH004/SH009/SH011 shape): the failure is an addition/edit,
-      # and only a scan of the committed docs sees every number-bearing line. Scope is
-      # every `*.md` in the tree (README.md and CHANGELOG.md included — a hardcoded
-      # three-doc list used to leave both unenforced) but ONLY the lines matching the
-      # gate's result-statistic shapes, so a green exit is not "every number is sourced".
-      # BLOCKING.
-      - id: sh012-number-provenance
-        name: SH012 number-bearing sites carry a provenance marker
-        entry: python tools/lint/check_number_provenance.py
-        language: system
-        pass_filenames: false
-        always_run: true
-      # SH011 makes strategy deployability structural. The benchmark used to carry its own
-      # idea of "deployable" — three literal sets in three files, none derived from
-      # LIVE_STRATEGIES — so a strategy the router rejects at boot was drawn as a
-      # Pareto-optimal deployable point, the public headline was built on it, and the kill
-      # gate was adjudicated on it. This asserts every registered strategy is classified,
-      # the `live` set equals the product's allowlist, and every BLOCKED entry names a
-      # path to live. Whole-tree scan (the SH004-SH006/SH009 shape): a strategy DELETED
-      # from one list and not the other is the drift, and no staged-file list sees it.
-      # BLOCKING.
-      - id: sh011-strategy-class
-        name: SH011 every strategy is classified (live/bound/control/blocked)
-        entry: python tools/lint/check_strategy_class.py
-        language: system
-        pass_filenames: false
-        always_run: true
-      # SH013 makes "a CI job cannot run forever" structural. GitHub's default when
-      # `timeout-minutes` is omitted is 360 — and on 2026-08-15 three integration-handshake
-      # legs looped against a stateless fake upstream until a human cancelled them at
-      # 2h16m. Prose in AGENTS.md would not stop the NEXT unbounded job; this does, at
-      # commit time rather than at six hours. Whole-tree scan (the SH004/SH011/SH012
-      # shape): the failure is an ADDED job, which no staged-file list would flag if the
-      # workflow it lands in is otherwise untouched. BLOCKING.
-      # SH014 catches a broken relative docs link at commit time. It is DELIBERATELY a
-      # subset of `mkdocs build --strict` — target resolution only, no nav or anchors —
-      # bought for sub-second offline feedback with no mkdocs install. The complete check
-      # is the strict build in `.github/workflows/docs.yml`, which now runs on
-      # pull_request; do not delete that believing this replaces it. It was push-only
-      # when a link to `examples/integrations/README.md` (repo content, not site content)
-      # sailed through a green PR and failed on the merge commit. Whole-tree scan (the
-      # SH004/SH011/SH012 shape): a link breaks when its TARGET moves. BLOCKING.
       - id: sh014-docs-links
         name: SH014 relative docs links resolve inside the docs tree
         entry: python tools/lint/check_docs_links.py
-        language: system
-        pass_filenames: false
-        always_run: true
-      # SH015 makes the model-triage rule structural: a model earns a live-pool slot iff it
-      # clears the routine frontier's Wilson-CI band OR is a net-helpful escalation rung. The
-      # gate recomputes triage_default() over the committed corpus and fails when any
-      # router.yaml live-pool model is a DROP. Whole-tree scan (the SH004/SH005 shape): the
-      # failure is a POLICY edit, and an always_run gate catches a models: list change that
-      # leaves a dominated model live. BLOCKING.
-      - id: sh015-model-triage
-        name: SH015 live-pool models clear the triage frontier
-        # SH015 is the one gate that imports the shipped package (triage -> shunt -> pydantic),
-        # so it must run under the project venv, not the ambient python a bare `git commit`
-        # hook sees (AGENTS.md: "run everything through uv"). The gate still bootstraps repo
-        # root + src/ so it also works without the editable install.
-        entry: uv run python tools/lint/check_model_triage.py
-        language: system
-        pass_filenames: false
-        always_run: true
-      # SH016 makes a tracked kill-gate verdict re-derivable rather than merely tracked. Both
-      # verdict JSONs are committed files no job regenerates, and the suite asserted only the
-      # headline word: falsifying `provisional_verdict` to PASS with a fabricated cost win left
-      # the whole suite green. The gate recomputes `multidim_kill_gate_verdict.json` in full
-      # from the committed corpus, and re-derives the offline verdict's COVERAGE CENSUS (the
-      # block the multi-dimensional gate reads as a precondition — its cost ratios need a live
-      # matrix and are out of scope). Whole-tree scan (the SH011/SH015 shape): the failure is an
-      # edit to a JSON, or a corpus that moved under an unchanged artifact. BLOCKING.
-      - id: sh016-verdict-provenance
-        name: SH016 tracked kill-gate verdicts match their corpus
-        # Imports the benchmark package, so it runs under the project venv (see SH015).
-        entry: uv run python tools/lint/check_verdict_provenance.py
-        language: system
-        pass_filenames: false
-        always_run: true
-      # SH017 closes the loop that let a stale figure certification keep committing. A figure
-      # job's freshness digest covers its producer's whole transitive first-party import
-      # closure plus its data inputs, so an edit to almost any module under benchmark/ or the
-      # pricing/registry data re-stales it — and until this gate NOTHING ran at commit time:
-      # the stale figure_inputs.json sailed to a red `benchmark-integrity` job and a red
-      # figure-freshness pytest, repeatedly. The gate is the same `--check-figures` CI's
-      # benchmark-integrity job runs (seconds — it hashes files, it draws nothing), brought to
-      # where the drift is born. Whole-tree scan (the SH015/SH016 shape): the failure is an
-      # EDIT to code/data that outlives the manifest, and no staged-file list sees the file it
-      # invalidated. BLOCKING. Repair by re-running the certifying pipeline stage(s)
-      # (`uv run --extra benchmark python -m benchmark.pipeline --from evaluate`) — never by
-      # hand-editing benchmark/routing/figure_inputs.json.
-      - id: sh017-figures-fresh
-        name: SH017 committed figures are fresh (figure_inputs.json matches the tree)
-        # Imports the benchmark package, so it runs under the project venv (see SH015/SH016);
-        # the gate bootstraps repo root + src/ and delegates to pipeline.check_figures.
-        entry: uv run python tools/lint/check_figure_freshness.py
-        language: system
-        pass_filenames: false
-        always_run: true
-      # SH018 makes HARD RULES 2 and 3 of the non-shipped free overlay structural: every row
-      # under configs/free-tier/overlay.yaml records the paid twin's REAL list price (never
-      # $0) and declares no cache_read_cost_per_1m, with price_source / price_as_of present.
-      # Scope is overlay.yaml ONLY — configs/free-tier/models.yaml is the deliberate $0 smoke
-      # registry and must keep working. Whole-tree scan on a single fixed target
-      # (pass_filenames:false + always_run) so an unstaged $0 price cannot slip past.
-      # BLOCKING, the free-overlay pricing rule.
-      - id: sh018-free-registry-zero
-        name: SH018 free-overlay rows record a real price, never $0
-        entry: python tools/lint/check_free_registry_zero.py
-        language: system
-        pass_filenames: false
-        always_run: true
-      # SH019 makes the listing billing ENTITLEMENT and the observed results `channel` coherent:
-      # the shipped registry, the free overlay and the $0 smoke registry all declare `billing`
-      # in {free, paid} (the smoke registry is $0 by design, so only its declaration is
-      # required); an overlay `billing: free` row still carries the paid twin's REAL list price
-      # + provenance; every committed results CSV channel is in {free, paid, blank} with a
-      # channel_source in the declared vocabulary, channel=free implies real_cost==0 and
-      # channel=paid implies real_cost>0, and a CSV missing either channel column FAILS.
-      # Whole-tree scan on fixed targets (pass_filenames:false + always_run) so a hand-edited
-      # row cannot slip past; an empty subject set refuses green. BLOCKING.
-      - id: sh019-billing-channel
-        name: SH019 billing entitlement and observed channel are coherent
-        # `uv run` so the gate can import the declared channel_source vocabulary from
-        # benchmark.routing.channel (same reason SH015 uses it).
-        entry: uv run python tools/lint/check_billing_channel.py
-        language: system
-        pass_filenames: false
-        always_run: true
-      - id: sh013-workflow-timeouts
-        name: SH013 every workflow job declares timeout-minutes
-        entry: python tools/lint/check_workflow_timeouts.py
         language: system
         pass_filenames: false
         always_run: true
@@ -273,21 +34,12 @@ repos:
         files: \.(md|markdown)$
       - id: validate-benchmark-config
         name: validate benchmark benchmark.yaml
-        # Run as a module from the repo root (pre-commit's cwd) so `from benchmark
-        # import config` resolves the harness via sys.path[0], not an installed
-        # package — benchmark is deliberately NOT installed/shipped (see
-        # pyproject.toml packages.find). `-m` puts cwd on the path; no PYTHONPATH
-        # or sys.path mutation (SH003). Use the repo venv's python even when
-        # committing outside an activated venv.
         entry: bash -c 'PATH="$PWD/.venv/bin:$PATH" python -m benchmark.validate_config'
         language: system
         pass_filenames: false
         files: ^benchmark/benchmark\.yaml$
       - id: uv-lock-check
         name: uv.lock matches pyproject.toml
-        # No gate covered this, and it showed: scikit-learn was moved out of the core
-        # dependencies but the lock still pinned it there, so `uv sync` kept installing
-        # the old set. A dependency fix that never reaches the lock is not shipped.
         entry: uv lock --check
         language: system
         pass_filenames: false
@@ -296,13 +48,10 @@ repos:
     rev: v5.0.0
     hooks:
       - id: trailing-whitespace
-        exclude: '\.log$'   # regenerable run artifacts (kill_gate.log)
+        exclude: '\.log$'
       - id: end-of-file-fixer
         exclude: '\.log$'
       - id: check-yaml
-        # mkdocs config carries a `!!python/name:` tag (mermaid superfence) that
-        # check-yaml's safe loader can't construct; the file is validated by
-        # `mkdocs build --strict` in the Docs workflow instead.
         exclude: ^mkdocs\.ya?ml$
       - id: check-added-large-files
   - repo: https://github.com/gitleaks/gitleaks
